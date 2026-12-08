@@ -3,7 +3,7 @@ from uuid import NAMESPACE_URL, uuid5
 from sqlalchemy import text
 from app.core.config import get_settings
 from app.db.models import EvaluationEnvironmentIdentity
-from app.services.evaluation_guard import configured_target, database_identity, destination, EnvironmentDenied
+from app.services.evaluation_guard import broker_identity, configured_target, database_identity, destination, EnvironmentDenied
 from app.services.match_versions import digest
 
 
@@ -33,7 +33,7 @@ def configuration(*, ingestion=False):
         database, broker, _ = target
         if database[:3] != ["postgresql", "db", 5432] or database[-1]:
             raise EnvironmentDenied("TVEC requires the deployment PostgreSQL service")
-        if broker != ["redis", "redis", 6379, 0, {}]:
+        if broker != broker_identity("redis://redis:6379/0"):
             raise EnvironmentDenied("TVEC requires the deployment Redis service")
         return s, str(uuid5(NAMESPACE_URL, f"{origin}/tvec")), digest(target)
     identifier,fingerprint = configured_target(adapted,require_evaluation_enabled=False)
