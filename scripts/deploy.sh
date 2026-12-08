@@ -53,6 +53,19 @@ set_env MERCADOPAGO_BACK_URL "https://${DOMAIN}/app/plan"
 set_env LICITAIA_API_PORT "$API_PORT"
 set_env LICITAIA_FRONTEND_PORT "$FRONTEND_PORT"
 
+DEPLOY_TVEC=false
+if [[ "$APP_ENV" == staging && "$DOMAIN" == stg.mysecop.co ]] ||
+   [[ "$APP_ENV" == production && "$DOMAIN" == mysecop.co ]]; then
+  DEPLOY_TVEC=true
+  set_env TVEC_ENABLED true
+  set_env TVEC_API_ORIGIN "https://${DOMAIN}"
+  set_env TVEC_EVENTS_ENABLED true
+  set_env TVEC_EVENTS_REFRESH_ENABLED true
+  set_env TVEC_INGEST_ENABLED true
+  set_env TVEC_PAGE_SIZE 100
+  set_env TVEC_MAX_PAGES 1
+fi
+
 info "Validando configuración Compose"
 "${COMPOSE[@]}" config --quiet
 
@@ -63,6 +76,13 @@ info "Iniciando únicamente la infraestructura de LicitaIA"
 
 info "Ejecutando migraciones"
 "${COMPOSE[@]}" run --rm migrate
+
+if [[ "$DEPLOY_TVEC" == true ]]; then
+  db_id="$("${COMPOSE[@]}" ps -q db)"
+  proxy_gateway="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{println .Gateway}}{{end}}' "$db_id")"
+  [[ "$proxy_gateway" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "No se pudo verificar la puerta de enlace de Compose"
+  set_env FORWARDED_ALLOW_IPS "127.0.0.1,::1,${proxy_gateway}"
+fi
 
 info "Construyendo imágenes de LicitaIA"
 # Construir antes de crear contenedores evita una condición de carrera de
@@ -80,6 +100,10 @@ for intento in 1 2 3; do
   info "El build fallÃ³; reintentando en $((intento * 10)) segundos..."
   sleep $((intento * 10))
 done
+fi
+
+if [[ "$DEPLOY_TVEC" == true ]]; then
+  "${COMPOSE[@]}" run --rm --no-deps -T api python -m scripts.tvec_deploy provision
 fi
 
 info "Levantando LicitaIA"
@@ -109,6 +133,10 @@ if command -v flock >/dev/null 2>&1; then
   fi
 else
   info "flock no está disponible; se omite la limpieza automática"
+fi
+
+if [[ "$DEPLOY_TVEC" == true ]]; then
+  "${COMPOSE[@]}" exec -T api python -m scripts.tvec_deploy seed
 fi
 
 info "Estado final"
