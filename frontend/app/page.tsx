@@ -115,14 +115,14 @@ export default function Landing() {
       </nav>
       <main id="contenido-publico" tabIndex={-1}>
       {/* ---------- Hero ---------- */}
-      <section className="hero-grid border-b border-base">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 md:grid-cols-2 md:py-28">
+      <section className="brand-hero border-b-2 border-base">
+        <div className="mx-auto grid max-w-6xl items-center gap-8 px-5 py-14 md:grid-cols-[1.08fr_.92fr] md:py-20">
           <div className="animate-fadeUp">
-            <span className="text-teal mb-4 inline-flex items-center gap-2 rounded-full border border-base px-3 py-1 text-xs font-medium">
+            <span className="brand-hero-label mb-5 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold">
               <span className="h-1.5 w-1.5 animate-pulseSoft rounded-full bg-teal" /> Monitoreo continuo de SECOP II
             </span>
-            <h1 className="text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">
-              Encuentra las licitaciones correctas antes que tu competencia.
+            <h1 className="brand-hero-title">
+              Deja de buscar. <span>Empieza a encontrar.</span>
             </h1>
             <p className="text-muted mt-5 text-lg">
               Tu agente de inteligencia artificial monitorea la contratación pública, analiza requisitos y descubre oportunidades para tu empresa.
@@ -137,10 +137,10 @@ export default function Landing() {
           </div>
 
           {/* Demostración visual del agente (sección 2) */}
-          <div className="surface-card shadow-lift animate-fadeUp p-5">
+          <div className="surface-card hero-demo animate-fadeUp p-5 sm:p-6">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold">Agente · Cazador de Oportunidades</span>
-              <span className="flex items-center gap-1 text-[11px] text-teal"><span className="h-1.5 w-1.5 animate-pulseSoft rounded-full bg-teal" /> buscando en SECOP II</span>
+              <span className="text-xs font-semibold">Cazador de Oportunidades</span>
+              <span className="flex items-center gap-1 text-[11px] text-teal"><span className="h-1.5 w-1.5 animate-pulseSoft rounded-full bg-teal" /> Ejemplo ilustrativo</span>
             </div>
             <div className="mb-4 rounded-lg border border-base bg-[var(--bg)] px-3 py-2 text-xs">
               <span className="text-muted">consulta:</span> procesos de desarrollo de software en Bogotá &gt; $ 200 millones
@@ -152,8 +152,8 @@ export default function Landing() {
                 { e: "E.S.E. Hospital Regional del Meta", s: 18, m: "equipos biomédicos · sin coincidencia" },
               ].map((o, i) => (
                 <div key={i} className="flex items-center gap-3 rounded-lg border border-base px-3 py-2.5" style={{ animation: `fadeUp .6s ease ${i * 0.15}s both` }}>
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-800 dark:bg-slate-800 dark:text-brand-300">
-                    {o.s}
+                  <div className="score-burst">
+                    {o.s}<small>/100</small>
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-medium">{o.e}</p>
@@ -224,9 +224,10 @@ export default function Landing() {
         <div className="mx-auto max-w-6xl px-5">
           <h2 className="text-center text-3xl font-bold tracking-tight">Funciones inteligentes</h2>
           <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {FUNCIONES.map((f) => (
-              <div key={f.t} className="surface-card shadow-card p-6 transition hover:-translate-y-0.5 hover:shadow-lift">
-                <h3 className="font-semibold">{f.t}</h3>
+            {FUNCIONES.map((f, index) => (
+              <div key={f.t} className="surface-card feature-card p-6" data-feature={index}>
+                <span className="feature-mark" aria-hidden="true">{["⌕", "▤", "✓", "✦", "◷", "↗"][index]}</span>
+                <h3 className="mt-4 text-xl font-bold">{f.t}</h3>
                 <p className="text-muted mt-2 text-sm">{f.d}</p>
               </div>
             ))}
@@ -235,7 +236,7 @@ export default function Landing() {
       </section>
 
       {/* ---------- 6. Planes y precios ---------- */}
-      <section id="planes" className="border-b border-base py-20">
+      <section id="planes" className="brand-pricing border-b border-base py-20">
         <div className="mx-auto max-w-6xl px-5">
           <h2 className="text-center text-3xl font-bold tracking-tight">Planes y precios</h2>
           <p className="text-muted mt-3 text-center">Precios en pesos colombianos (COP). Sin contratos de permanencia.</p>
@@ -247,6 +248,7 @@ export default function Landing() {
                 ) : null}
                 <h3 className="font-semibold">{p.nombre}</h3>
                 <p className="mt-2 text-2xl font-extrabold">{p.precio}</p>
+                {p.nombre === "Explorador" && <span className="price-sticker mt-3" aria-hidden="true">$0</span>}
                 <p className="text-muted text-xs">{p.detalle}</p>
                 <ul className="mb-6 mt-5 space-y-2 text-sm">
                   {p.rasgos.map((r) => (
@@ -288,7 +290,7 @@ export default function Landing() {
       </section>
 
       {/* ---------- 8. Registro gratuito ---------- */}
-      <section className="py-20">
+      <section className="brand-final-cta py-20">
         <div className="mx-auto max-w-3xl px-5 text-center">
           <h2 className="text-3xl font-bold tracking-tight">Empieza a recibir oportunidades hoy</h2>
           <p className="text-muted mx-auto mt-3 max-w-xl">
