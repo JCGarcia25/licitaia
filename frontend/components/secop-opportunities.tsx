@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { Badge, Button, Card, EmptyState, fmtCOP, fmtFecha, Input, MessageModal, Spinner, scoreTone, Select } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, fmtCOP, fmtFecha, Input, MessageModal, Spinner, ScoreBadge, Select } from "@/components/ui";
 
 import { MatchProgress, scoreLabel } from "@/components/match-progress";
 
@@ -224,12 +224,12 @@ export default function Oportunidades() {
           <p className="text-muted text-xs">{total} oportunidad(es) encontrada(s)</p>
           <div className="space-y-3">
             {items.map((o) => (
-              <Card key={o.id} className="p-5">
+              <Card key={o.id} className="opportunity-card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone="gray">{o.source === "secop1" ? "Registro SECOP I" : o.source === "secop2_contratos" ? "Contrato SECOP II" : "Proceso SECOP"}</Badge>
-                      <Badge tone={scoreTone(o.score)}>{o.score !== null ? `${Math.round(o.score)}% de compatibilidad estimada` : scoreLabel(o.score_state)}</Badge>
+                      {o.score !== null ? <ScoreBadge score={o.score} /> : <Badge tone="gray">{scoreLabel(o.score_state)}</Badge>}
                       {o.cancelled ? <Badge tone="red">Cancelado en la fuente</Badge> : <Badge tone="blue">{o.estado || "N/D"}</Badge>}
                       {o.vigencia?.status === "UNKNOWN" && <Badge tone="amber">Vigencia por confirmar en SECOP</Badge>}
                       <Badge tone={o.documentos_publicos_disponibles ? "teal" : "amber"}>{o.documentos_publicos_disponibles ? `Pliegos disponibles (${o.documentos_publicos_disponibles})` : "Pliegos: consultar en SECOP"}</Badge>

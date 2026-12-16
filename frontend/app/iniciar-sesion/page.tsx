@@ -54,7 +54,7 @@ export default function IniciarSesion() {
             <Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@empresa.co" />
           </Field>
           <Field label="Contraseña">
-            <div className="relative"><Input autoComplete="current-password" type={mostrarPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="pr-20" /><button type="button" aria-label={mostrarPassword ? "Ocultar contraseña" : "Mostrar contraseña"} aria-pressed={mostrarPassword} onClick={() => setMostrarPassword((visible) => !visible)} className="text-muted absolute inset-y-0 right-1 min-w-14 text-xs hover:text-teal">{mostrarPassword ? "Ocultar" : "Ver"}</button></div>
+            <div className="relative"><Input autoComplete="current-password" type={mostrarPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="pr-20" /><button type="button" aria-label={mostrarPassword ? "Ocultar contraseña" : "Ver contraseña"} aria-pressed={mostrarPassword} onClick={() => setMostrarPassword((visible) => !visible)} className="text-muted absolute inset-y-0 right-1 min-w-14 text-xs hover:text-teal">{mostrarPassword ? "Ocultar" : "Ver"}</button></div>
           </Field>
           <label className="text-muted flex items-center gap-2 text-xs"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-teal" /> Recordarme en este dispositivo</label>
           {error ? <p role="alert" className="text-xs text-red-600">{error}</p> : null}

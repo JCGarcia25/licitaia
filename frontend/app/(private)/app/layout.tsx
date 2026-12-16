@@ -105,7 +105,7 @@ function AuthenticatedLayout({ children }: { children: ReactNode }) {
         <Link href="/app/plan" onClick={closeMenu} className="mt-4 flex min-h-11 items-center rounded-lg border border-base px-3 text-sm">{plan?.nombre || "MySECOP Free"}</Link>
         {user?.email?.toLowerCase() === "jorge@zorbagames.com" && <Link href="/app/admin" onClick={closeMenu} className="mt-2 flex min-h-11 items-center px-3 text-sm">Centro de control</Link>}
       </dialog>
-      <div className="flex min-h-screen bg-[var(--bg)]">
+      <div className="app-shell flex min-h-screen bg-[var(--bg)]">
         {/* Sidebar */}
         <aside className="hidden w-64 shrink-0 border-r border-base bg-[var(--surface)] lg:block">
           <div className="flex h-20 items-center gap-3 border-b border-base px-6">
@@ -128,7 +128,7 @@ function AuthenticatedLayout({ children }: { children: ReactNode }) {
                 >
                   <span className="w-4 text-center">{n.icon}</span>
                   {n.label}
-                  {["/app/ofertas", "/app/alertas", "/app/sincronizacion"].includes(n.href) && !plan?.es_pro && <span className="ml-auto rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">PRO</span>}
+                  {["/app/ofertas", "/app/alertas", "/app/sincronizacion"].includes(n.href) && !plan?.es_pro && <span className="ml-auto rounded-full border border-[var(--ink-950)] bg-[var(--yellow-400)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--ink-950)]">PRO</span>}
                 </Link>
               );
             })}

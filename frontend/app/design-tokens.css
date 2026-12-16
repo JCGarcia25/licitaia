@@ -1,0 +1,48 @@
+@font-face {
+  font-family: "Archivo Black";
+  src: url("/fonts/archivo-black.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("/fonts/dm-sans.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  --violet-600: #5B1FE8;
+  --violet-900: #2A0F8F;
+  --lime-400: #C8F031;
+  --orange-500: #FF5A1F;
+  --pink-500: #FF2E93;
+  --navy-900: #0F1240;
+  --cyan-400: #19D3D6;
+  --yellow-400: #FFD93B;
+  --cream-50: #FFF4E0;
+  --ink-950: #0B0B0F;
+  --bg: var(--cream-50);
+  --surface: #fffcf5;
+  --text: var(--navy-900);
+  --muted: #514956;
+  --border: #948694;
+  --outline: var(--ink-950);
+  --focus: var(--violet-600);
+  --accent-text: var(--violet-900);
+  --font-display: "Archivo Black", "Arial Black", sans-serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --shadow-press: 4px 4px 0 var(--outline);
+  --step: 4px;
+}
+.dark {
+  --bg: var(--navy-900);
+  --surface: #191947;
+  --text: var(--cream-50);
+  --muted: #d1c9e2;
+  --border: #8a82a7;
+  --outline: #ada0df;
+  --focus: var(--lime-400);
+  --accent-text: #ddd0ff;
+}

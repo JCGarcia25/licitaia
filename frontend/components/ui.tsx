@@ -48,14 +48,14 @@ export function Badge({ children, tone = "blue" }: { children: ReactNode; tone?:
     purple: "bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300",
     gray: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
   };
-  return <span className={`inline-flex items-center max-w-full whitespace-normal break-words rounded-full px-2 py-1 text-xs leading-snug font-medium ${tones[tone]}`}>{children}</span>;
+  return <span className={`inline-flex items-center brand-badge max-w-full whitespace-normal break-words rounded-full px-2 py-1 text-xs leading-snug font-medium ${tones[tone]}`}>{children}</span>;
 }
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className={`min-h-11 min-w-0 w-full rounded-lg border border-base bg-transparent px-3 py-2 text-sm outline-none transition focus:border-teal focus:ring-2 focus:ring-teal/20 ${props.className || ""}`}
+      className={`brand-field min-h-11 min-w-0 w-full border border-base bg-transparent px-3 py-2 text-sm outline-none transition focus:border-teal focus:ring-2 focus:ring-teal/20 ${props.className || ""}`}
     />
   );
 }
@@ -64,7 +64,7 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <textarea
       {...props}
-      className={`min-h-11 min-w-0 w-full rounded-lg border border-base bg-transparent px-3 py-2 text-sm outline-none transition focus:border-teal focus:ring-2 focus:ring-teal/20 ${props.className || ""}`}
+      className={`brand-field min-h-11 min-w-0 w-full border border-base bg-transparent px-3 py-2 text-sm outline-none transition focus:border-teal focus:ring-2 focus:ring-teal/20 ${props.className || ""}`}
     />
   );
 }
@@ -73,7 +73,7 @@ export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
       {...props}
-      className={`min-h-11 min-w-0 w-full rounded-lg border border-base bg-transparent px-3 py-2 text-sm outline-none transition focus:border-teal focus:ring-2 focus:ring-teal/20 ${props.className || ""}`}
+      className={`brand-field min-h-11 min-w-0 w-full border border-base bg-transparent px-3 py-2 text-sm outline-none transition focus:border-teal focus:ring-2 focus:ring-teal/20 ${props.className || ""}`}
     />
   );
 }
@@ -113,7 +113,7 @@ export function WorkOverlay({ label = "Estamos trabajando…", detail = "No cier
 
 export function EmptyState({ title, body }: { title: string; body?: string }) {
   return (
-    <div className="py-10 text-center">
+    <div className="brand-empty py-10 text-center">
       <p className="text-sm font-medium">{title}</p>
       {body ? <p className="text-muted mt-1 text-xs">{body}</p> : null}
     </div>
@@ -150,4 +150,13 @@ export function scoreTone(score: number | null | undefined): "green" | "amber" |
   if (score >= 70) return "green";
   if (score >= 45) return "amber";
   return "red";
+}
+
+
+export function ScoreBadge({ score }: { score: number }) {
+  const rounded = Math.round(score);
+  return <span className="score-burst" data-tone={scoreTone(score)}>
+    <span className="sr-only">{rounded} de 100 de compatibilidad estimada</span>
+    <span aria-hidden="true">{rounded}<br /><small>/100</small></span>
+  </span>;
 }
