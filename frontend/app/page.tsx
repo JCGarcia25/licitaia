@@ -138,6 +138,13 @@ export default function Landing() {
 
           {/* Demostración visual del agente (sección 2) */}
           <div className="surface-card hero-demo animate-fadeUp p-5 sm:p-6">
+            <svg className="hero-lens" viewBox="0 0 94 92" fill="none" aria-hidden="true">
+              <path d="M58 58l24 24" stroke="#0B0B0F" strokeWidth="16" strokeLinecap="round" />
+              <path d="M58 58l24 24" stroke="#FF2E93" strokeWidth="10" strokeLinecap="round" />
+              <circle cx="36" cy="36" r="30" fill="#C8F031" stroke="#0B0B0F" strokeWidth="4" />
+              <circle cx="36" cy="36" r="21" fill="#FFF4E0" stroke="#0B0B0F" strokeWidth="3" />
+              <path d="M36 24a12 12 0 0 0-12 12" stroke="#5B1FE8" strokeWidth="4" strokeLinecap="round" />
+            </svg>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold">Cazador de Oportunidades</span>
               <span className="flex items-center gap-1 text-[11px] text-teal"><span className="h-1.5 w-1.5 animate-pulseSoft rounded-full bg-teal" /> Ejemplo ilustrativo</span>
