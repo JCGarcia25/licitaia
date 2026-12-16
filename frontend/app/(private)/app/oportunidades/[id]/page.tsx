@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { Badge, Button, Card, CardHeader, EmptyState, fmtCOP, fmtFecha, scoreTone, Select, Spinner } from "@/components/ui";
 
 type Reason = { factor: string; detalle: string; evidencia: string };
+type ValidacionDocumento = { documento: string; pertenece_al_proceso: boolean; motivo?: string };
 type Requisito = {
   descripcion: string; tipo: string; estado: string; evidencia: string;
   documento: string; referencia: string; observaciones: string; nivel_confianza: string; es_excluyente: boolean;
@@ -45,7 +46,7 @@ export default function DetalleOportunidad() {
   const [cargando, setCargando] = useState("");
   const [visor, setVisor] = useState<string | null>(null);
   const [analisisValidado, setAnalisisValidado] = useState(false);
-  const [validacionDocumentos, setValidacionDocumentos] = useState<{ documento: string; pertenece_al_proceso: boolean }[]>([]);
+  const [validacionDocumentos, setValidacionDocumentos] = useState<ValidacionDocumento[]>([]);
   const [arrastrando, setArrastrando] = useState(false);
   const archivoInput = useRef<HTMLInputElement | null>(null);
 
@@ -136,16 +137,15 @@ export default function DetalleOportunidad() {
     setAnalisisValidado(false);
     setValidacionDocumentos([]);
     try {
-      const resultado = await api<{ documentos?: { documento: string; pertenece_al_proceso: boolean }[] }>(`/api/opportunities/${id}/analyze`, { method: "POST" });
+      const resultado = await api<{ documentos?: ValidacionDocumento[] }>(`/api/opportunities/${id}/analyze`, { method: "POST" });
       setValidacionDocumentos(resultado.documentos || []);
       await cargar();
       setAnalisisValidado(true);
       setMsg("Análisis de pliegos generado. Recuerda: es orientativo y requiere validación humana.");
     } catch (e) {
-      const payload = (e as Error & { payload?: { detail?: { message?: string; documentos?: { documento: string; pertenece_al_proceso: boolean }[] } } }).payload;
+      const payload = (e as Error & { payload?: { detail?: { message?: string; documentos?: ValidacionDocumento[] } } }).payload;
       if (payload?.detail?.documentos) setValidacionDocumentos(payload.detail.documentos);
-      if (payload?.detail?.message) setMsg(payload.detail.message);
-      setMsg(e instanceof Error ? e.message : "Error en el análisis");
+      setMsg(payload?.detail?.message || (e instanceof Error ? e.message : "Error en el análisis"));
     } finally {
       setCargando("");
     }
@@ -279,13 +279,13 @@ export default function DetalleOportunidad() {
           )}
           {visor ? <div className="rounded-lg border border-base p-2"><div className="mb-2 flex justify-end"><Button size="sm" variant="ghost" onClick={() => { URL.revokeObjectURL(visor); setVisor(null); }}>Cerrar visor</Button></div><iframe title="Visor de documento" src={visor} className="h-[620px] w-full rounded" /></div> : null}
 
-          {validacionDocumentos.length ? <div className="rounded-lg border border-base p-3 text-xs"><p className="font-medium">Validación de documentos</p><ul className="text-muted mt-2 space-y-1">{validacionDocumentos.map((d) => <li key={d.documento}><span className={d.pertenece_al_proceso ? "text-emerald-500" : "text-red-400"}>{d.pertenece_al_proceso ? "✓" : "!"}</span> {d.documento}: {d.pertenece_al_proceso ? "corresponde al proceso seleccionado" : "no parece corresponder al proceso seleccionado"}</li>)}</ul></div> : null}
+          {validacionDocumentos.length ? <div className="rounded-lg border border-base p-3 text-xs"><p className="font-medium">Validación de documentos</p><ul className="text-muted mt-2 space-y-1">{validacionDocumentos.map((d) => <li key={d.documento}><span className={d.pertenece_al_proceso ? "text-emerald-500" : "text-red-400"}>{d.pertenece_al_proceso ? "✓" : "!"}</span> {d.documento}: {d.pertenece_al_proceso ? "corresponde al proceso seleccionado" : d.motivo || "no se pudo verificar que corresponda al proceso seleccionado"}</li>)}</ul></div> : null}
 
           {opp.analysis ? (
             <div className="space-y-4">
               {/* Resumen ejecutivo */}
               <div className="pliego-notes grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {Object.entries(resumen).filter(([k]) => k !== "descargo" && k !== "total_requisitos" && k !== "requisitos_excluyentes" && k !== "generado" && k !== "error" && k !== "sugerencia").map(([clave, v]) => (
+                {Object.entries(resumen).filter(([k]) => k !== "advertencias" && k !== "descargo" && k !== "total_requisitos" && k !== "requisitos_excluyentes" && k !== "generado" && k !== "error" && k !== "sugerencia").map(([clave, v]) => (
                   <div key={clave} className="pliego-note">
                     <p className="text-muted text-[11px] capitalize">{clave.replace(/_/g, " ")}</p>
                     <p className="mt-0.5 text-sm font-medium">{v?.valor || "Información insuficiente"}</p>
@@ -297,6 +297,12 @@ export default function DetalleOportunidad() {
                   </div>
                 ))}
               </div>
+
+              {Array.isArray(resumen.advertencias) && (
+                <ul className="space-y-2 text-sm" aria-label="Advertencias del análisis">
+                  {resumen.advertencias.map((aviso: string) => <li key={aviso}><Badge tone="amber">{aviso}</Badge></li>)}
+                </ul>
+              )}
 
               {/* Matriz de requisitos */}
               {opp.analysis.requisitos.length ? (

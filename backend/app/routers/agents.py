@@ -1,4 +1,5 @@
 """Agentes 2, 3 y 4 expuestos como API: análisis de pliegos, viabilidad y ofertas."""
+import re
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -6,7 +7,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.agents.pliegos import analizar_documento
+from app.agents.pliegos import analizar_documento, extract_text
 from app.agents.viability import DISCLAIMER, PESOS_INICIALES, evaluar_viabilidad
 from app.core.security import get_current_user
 from app.db.models import (
@@ -19,8 +20,6 @@ from app.services.audit import log_action
 from app.services.eligibility import evaluar_elegibilidad
 from app.services.exporter import export_docx, export_pdf_matriz, export_xlsx
 from app.services.quota import check_quota, consume, require_pro
-from app.agents.pliegos import extract_text
-import re
 
 router = APIRouter(prefix="/api", tags=["agentes"])
 
@@ -77,15 +76,25 @@ def _cronograma_sugerido(opp: Opportunity, analysis: Analysis | None) -> list[di
     return resultado
 
 
-def _documento_corresponde(doc: Document, opp: Opportunity, data: bytes) -> bool:
-    """Comprueba que el texto del archivo mencione el proceso seleccionado.
+_TITULO_ADENDA = re.compile(
+    r"^\s*(?:adenda|adendo)\b(?:[ \t]*(?:n(?:[.°º]|[úu]m(?:ero)?\.?)?[ \t]*)?(\d+)\b(?![-./]))?",
+    re.IGNORECASE | re.MULTILINE,
+)
 
-    Se exige coincidencia de dos términos distintivos del objeto o una coincidencia
-    de entidad + objeto. Así se evita analizar accidentalmente un pliego ajeno.
-    """
-    texto = " ".join(t for _, t in extract_text(doc.filename, data)).lower()
-    if not texto.strip():
-        return False
+
+def _documento_corresponde(opp: Opportunity, texto: str) -> bool:
+    """Comprueba el identificador exacto o los términos distintivos del proceso."""
+    referencias = [opp.source_id, (opp.raw_json or {}).get("referencia_del_proceso")]
+    for referencia_oficial in referencias:
+        identificador = str(referencia_oficial or "").strip().lower()
+        if not identificador or len(identificador) < 5:
+            continue
+        identificador_literal = re.escape(identificador)
+        patron = rf"(?<![\w./-]){identificador_literal}(?!\w|[./-]\w)"
+        if identificador.isdecimal():
+            patron = rf"(?:proceso|expediente|referencia)\s*[:#]?\s*{patron}"
+        if re.search(patron, texto):
+            return True
     referencia = f"{opp.objeto or ''} {opp.entidad or ''} {opp.source_id or ''}".lower()
     tokens = {t for t in re.findall(r"[a-záéíóúñü0-9]{5,}", referencia) if t not in _PALABRAS_COMUNES}
     presentes = {t for t in tokens if t in texto}
@@ -110,7 +119,7 @@ def analyze(opportunity_id: int, document_id: int | None = None, user: User = De
     query = db.query(Document).filter(doc_filter, Document.opportunity_id == opportunity_id)
     if document_id:
         query = query.filter(Document.id == document_id)
-    docs = query.order_by(Document.uploaded_at.desc()).all()
+    docs = query.order_by(Document.uploaded_at.desc(), Document.id.desc()).all()
     if not docs:
         raise HTTPException(400, "Adjunte primero un documento del proceso (PDF, DOCX o XLSX) en /api/documents")
 
@@ -121,28 +130,43 @@ def analyze(opportunity_id: int, document_id: int | None = None, user: User = De
     requisitos: list[dict] = []
     docs_analizados = 0
     validacion_documentos: list[dict] = []
-    documentos_invalidos: list[str] = []
+    correcciones: dict[str, list[tuple[int | None, dict]]] = {
+        "fecha_hora_cierre": [], "presupuesto_oficial": [],
+    }
+    resumen_adendas: dict = {}
     for doc in docs:
         try:
             with open(doc.storage_path, "rb") as fh:
                 data = fh.read()
-            corresponde = _documento_corresponde(doc, opp, data)
-            validacion_documentos.append({"documento": doc.filename, "pertenece_al_proceso": corresponde})
-            if not corresponde:
-                documentos_invalidos.append(doc.filename)
-                continue
-            analisis = analizar_documento(doc.filename, data, perfil)
+            pages = extract_text(doc.filename, data)
         except FileNotFoundError:
-            validacion_documentos.append({"documento": doc.filename, "pertenece_al_proceso": False, "motivo": "No se encontró el archivo almacenado"})
-            documentos_invalidos.append(doc.filename)
+            validacion_documentos.append({"documento": doc.filename, "pertenece_al_proceso": False, "motivo": "No se encontró el archivo almacenado."})
             continue
+        texto = "\n".join(t for _, t in pages)
+        motivo = None
+        if not texto.strip():
+            motivo = "El archivo no tiene texto legible. Si es un escaneo, adjunta una versión digital o con OCR."
+        elif not _documento_corresponde(opp, texto.lower()):
+            motivo = "El texto no coincide con el proceso seleccionado. Verifica el identificador y la fuente oficial."
+        validacion = {"documento": doc.filename, "pertenece_al_proceso": motivo is None}
+        if motivo:
+            validacion_documentos.append({**validacion, "motivo": motivo})
+            continue
+        validacion_documentos.append(validacion)
+        analisis = analizar_documento(doc.filename, data, perfil, pages=pages)
         docs_analizados += 1
-        if not resumen:
-            resumen = analisis.resumen
-        else:
-            for clave, valor in analisis.resumen.items():
-                if clave not in resumen or (isinstance(valor, dict) and valor.get("valor") and not resumen[clave].get("valor")):
-                    resumen[clave] = valor
+        adenda = _TITULO_ADENDA.search(texto[:1200])
+        destino = resumen_adendas if adenda else resumen
+        for clave, valor in analisis.resumen.items():
+            anterior = destino.get(clave)
+            if clave not in destino or (isinstance(valor, dict) and valor.get("valor") and isinstance(anterior, dict) and not anterior.get("valor")):
+                destino[clave] = valor
+        if adenda:
+            numero = int(adenda[1]) if adenda[1] else None
+            for clave, versiones in correcciones.items():
+                dato = analisis.resumen.get(clave, {})
+                if dato.get("valor"):
+                    versiones.append((numero, dato))
         for r in analisis.requisitos:
             requisitos.append({
                 "descripcion": r.descripcion, "tipo": r.tipo, "estado": r.estado,
@@ -150,13 +174,32 @@ def analyze(opportunity_id: int, document_id: int | None = None, user: User = De
                 "observaciones": r.observaciones, "nivel_confianza": r.nivel_confianza,
                 "es_excluyente": r.es_excluyente,
             })
-    if documentos_invalidos:
+    if any(not d["pertenece_al_proceso"] for d in validacion_documentos):
         raise HTTPException(422, detail={
-            "message": "Algunos documentos no parecen pertenecer al proceso seleccionado. Por favor, carga únicamente los pliegos y anexos oficiales de este proceso.",
+            "message": "Algunos documentos no pudieron validarse. Revisa el motivo de cada archivo.",
             "documentos": validacion_documentos,
         })
     if not docs_analizados:
         raise HTTPException(400, "No fue posible leer los documentos almacenados")
+    for clave, valor in resumen_adendas.items():
+        anterior = resumen.get(clave)
+        if clave not in resumen or (isinstance(valor, dict) and valor.get("valor") and isinstance(anterior, dict) and not anterior.get("valor")):
+            resumen[clave] = valor
+    advertencias = []
+    for clave, versiones in correcciones.items():
+        if not versiones:
+            continue
+        if all(numero is not None for numero, _ in versiones):
+            ultima = max(numero for numero, _ in versiones)
+            versiones = [(numero, valor) for numero, valor in versiones if numero == ultima]
+        if len({dato["valor"] for _, dato in versiones}) == 1:
+            resumen[clave] = versiones[0][1]
+        else:
+            resumen.pop(clave, None)
+            campo = "fecha de cierre" if clave == "fecha_hora_cierre" else "presupuesto"
+            advertencias.append(f"Las adendas discrepan sobre el dato de {campo}. Verifica el expediente oficial antes de usarlo.")
+    if advertencias:
+        resumen["advertencias"] = advertencias
     resumen["descargo"] = (
         "Resultado orientativo generado automáticamente. Exige validación humana antes de elaborar una propuesta. "
         "Los requisitos no listados no deben asumirse ausentes: verificar el documento oficial completo."
