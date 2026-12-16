@@ -5,7 +5,7 @@ import { MatchProgress } from "@/components/match-progress";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
-import { Badge, Button, Card, CardHeader, EmptyState, fmtCOP, Input, Spinner, scoreTone } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, EmptyState, fmtCOP, Input, Spinner, ScoreBadge } from "@/components/ui";
 
 type Metrics = {
   oportunidades_detectadas: number;
@@ -152,13 +152,13 @@ export default function Dashboard() {
           ) : (
             <div className="divide-y divide-[var(--border)]">
               {top.map((o) => (
-                <Link key={o.id} href={`/app/oportunidades/${o.id}`} className="block px-5 py-3 transition hover:bg-brand-50/50 dark:hover:bg-slate-800/40">
+                <Link key={o.id} href={`/app/oportunidades/${o.id}`} className="opportunity-row block px-5 py-3 transition hover:bg-brand-50/50 dark:hover:bg-slate-800/40">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{o.objeto || "Proceso"}</p>
                       <p className="text-muted truncate text-xs">{o.entidad} · {o.departamento || "N/D"}</p>
                     </div>
-                    <span className="shrink-0 whitespace-nowrap"><Badge tone={scoreTone(o.score)}><span className="whitespace-nowrap">{o.score !== null ? `${Math.round(o.score)}%` : "—"}</span></Badge></span>
+                    {o.score !== null ? <ScoreBadge score={o.score} /> : <Badge tone="gray">Sin puntaje</Badge>}
                   </div>
                   <p className="text-muted mt-1 text-[11px]">{fmtCOP(o.valor)} · {o.estado}</p>
                 </Link>

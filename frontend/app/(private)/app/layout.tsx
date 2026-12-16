@@ -105,7 +105,7 @@ function AuthenticatedLayout({ children }: { children: ReactNode }) {
         <Link href="/app/plan" onClick={closeMenu} className="mt-4 flex min-h-11 items-center rounded-lg border border-base px-3 text-sm">{plan?.nombre || "MySECOP Free"}</Link>
         {user?.email?.toLowerCase() === "jorge@zorbagames.com" && <Link href="/app/admin" onClick={closeMenu} className="mt-2 flex min-h-11 items-center px-3 text-sm">Centro de control</Link>}
       </dialog>
-      <div className="flex min-h-screen bg-[var(--bg)]">
+      <div className="app-shell flex min-h-screen bg-[var(--bg)]">
         {/* Sidebar */}
         <aside className="hidden w-64 shrink-0 border-r border-base bg-[var(--surface)] lg:block">
           <div className="flex h-20 items-center gap-3 border-b border-base px-6">

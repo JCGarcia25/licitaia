@@ -113,7 +113,7 @@ export default function Alertas() {
             <Card><EmptyState title={soloNoLeidas ? "No tienes alertas pendientes" : "Aún no hay alertas"} body={soloNoLeidas ? "Cuando exista una alerta nueva aparecerá aquí." : "MySECOP mostrará aquí oportunidades compatibles y recordatorios importantes para tu empresa."} /></Card>
           ) : (
             alertas.map((a) => (
-              <Card key={a.id} className={`p-4 transition ${a.read_at ? "opacity-65" : "border-teal/50 shadow-[0_0_0_1px_rgba(45,212,191,.18)]"}`}>
+              <Card key={a.id} className={`alert-bubble p-4 ${a.read_at ? "" : "alert-bubble--new"}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Badge tone={TIPO_TONE[a.tipo] || "blue"}>{a.tipo}</Badge>

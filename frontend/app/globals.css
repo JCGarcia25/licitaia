@@ -63,10 +63,11 @@ body {
 .bg-base { background: var(--surface); }
 
 .hero-grid {
-  background-image:
-    radial-gradient(60% 50% at 70% 10%, rgba(20, 184, 166, .14) 0%, transparent 60%),
-    radial-gradient(50% 40% at 20% 20%, rgba(29, 98, 240, .16) 0%, transparent 55%);
+  background-image: radial-gradient(circle, #8750f12b 1px, transparent 1.5px),
+    linear-gradient(145deg, #8750f120, transparent 60%);
+  background-size: 16px 16px, auto;
 }
+
 
 ::selection { background: var(--lime-400); color: var(--ink-950); }
 
@@ -152,7 +153,6 @@ summary { min-height: 44px; align-content: center; }
   .public-site h1 { font-size: clamp(1.875rem, 6vw, 2.5rem); line-height: 1.2; }
   .public-site h2 { font-size: clamp(1.5rem, 5vw, 1.875rem); line-height: 1.3; }
   .public-site main > section { padding-block: 3rem; }
-  .public-site .hero-grid > div { padding-block: 1rem; }
   .app-main button { min-height: 44px; }
   .offer-export-actions > *, .offer-card-actions > * { width: 100%; }
 }
@@ -306,3 +306,24 @@ summary:focus-visible, [role=tab]:focus-visible { outline: 3px solid var(--focus
 @media (max-width: 640px) {
   .public-site .hero-demo, .feature-mark, .price-sticker { transform: none; }
 }
+.opportunity-card, .opportunity-row { border-inline-start: 4px solid var(--violet-600); }
+.pliego-dropzone { background: var(--bg); border-color: var(--outline); }
+.pliego-note {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 1rem;
+  color: var(--ink-950);
+  background: #fff0a5;
+  border: 2px solid var(--ink-950);
+  box-shadow: 3px 3px 0 var(--ink-950);
+  border-radius: 5px;
+}
+.pliego-note .text-muted { color: #403543; }
+.pliego-note:nth-child(6n + 2) { background: #ffc4df; }
+.pliego-note:nth-child(6n + 3) { background: #c5f6f5; }
+.pliego-note:nth-child(6n + 4) { background: #ffdac7; }
+.pliego-note:nth-child(6n + 5) { background: #e3d4ff; }
+.pliego-note:nth-child(6n) { background: #e5f6a8; }
+.alert-bubble { border-end-start-radius: 0; }
+.alert-bubble--new { border-inline-start: 5px solid var(--pink-500); }
+.billing-free { background: var(--bg); }

@@ -252,7 +252,7 @@ export default function DetalleOportunidad() {
             <Button size="sm" variant="outline" onClick={importarDocumentos} disabled={cargando === "importar"}>{cargando === "importar" ? "Importando…" : "Importar documentos públicos"}</Button>
             <input ref={archivoInput} type="file" multiple accept=".pdf,.docx,.xlsx" className="hidden" onChange={(e) => aceptarArchivos(e.target.files || undefined)} />
             <div
-              className={`min-w-0 flex-1 rounded-xl border-2 border-dashed px-4 py-4 text-center text-xs transition ${arrastrando ? "border-teal bg-teal/10 text-teal" : "border-base text-muted hover:border-teal/60"}`}
+              className={`pliego-dropzone min-w-0 flex-1 rounded-xl border-2 border-dashed px-4 py-4 text-center text-xs transition ${arrastrando ? "border-teal bg-teal/10 text-teal" : "border-base text-muted hover:border-teal/60"}`}
               onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}
               onDragLeave={() => setArrastrando(false)}
               onDrop={(e) => { e.preventDefault(); setArrastrando(false); aceptarArchivos(e.dataTransfer.files); }}
@@ -284,9 +284,9 @@ export default function DetalleOportunidad() {
           {opp.analysis ? (
             <div className="space-y-4">
               {/* Resumen ejecutivo */}
-              <div className="grid gap-3 rounded-lg border border-base p-4 md:grid-cols-2">
+              <div className="pliego-notes grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {Object.entries(resumen).filter(([k]) => k !== "descargo" && k !== "total_requisitos" && k !== "requisitos_excluyentes" && k !== "generado" && k !== "error" && k !== "sugerencia").map(([clave, v]) => (
-                  <div key={clave}>
+                  <div key={clave} className="pliego-note">
                     <p className="text-muted text-[11px] capitalize">{clave.replace(/_/g, " ")}</p>
                     <p className="mt-0.5 text-sm font-medium">{v?.valor || "Información insuficiente"}</p>
                     {v?.referencia ? (
