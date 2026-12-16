@@ -28,22 +28,6 @@ type Opp = {
   departamento: string | null; score: number | null; url_oficial: string | null;
 };
 type AlertPrefs = { email_enabled: boolean; high_score_threshold: number; close_days: number[]; digest_hour: number };
-const FRASES_CALMA = [
-  "La calma también es una forma de avanzar.",
-  "Cada paso claro encuentra su propio camino.",
-  "En lo simple también habita lo esencial.",
-  "Respira. Lo importante se construye con paciencia.",
-  "La imperfección de hoy puede ser la semilla de mañana.",
-];
-const PERSONAJES = [
-  { src: "/characters/enemigos-01.png", alt: "Personaje de MySECOP" },
-  { src: "/characters/enemigos-02.png", alt: "Personaje de MySECOP" },
-  { src: "/characters/kato.png", alt: "Personaje de MySECOP" },
-  { src: "/characters/mongo.png", alt: "Personaje de MySECOP" },
-  { src: "/characters/osun.png", alt: "Personaje de MySECOP" },
-  { src: "/characters/quanchi.png", alt: "Personaje de MySECOP" },
-];
-
 export default function Dashboard() {
   const [m, setM] = useState<Metrics | null>(null);
   const [top, setTop] = useState<Opp[]>([]);
@@ -52,8 +36,6 @@ export default function Dashboard() {
   const [prefs, setPrefs] = useState<AlertPrefs | null>(null);
   const [guardandoCriterios, setGuardandoCriterios] = useState(false);
   const [cargandoTop, setCargandoTop] = useState(true);
-  const [fraseCalma] = useState(() => FRASES_CALMA[Math.floor(Math.random() * FRASES_CALMA.length)]);
-  const [personaje] = useState(() => PERSONAJES[Math.floor(Math.random() * PERSONAJES.length)]);
 
   async function cargar(umbralActual = umbral, diasActuales = diasNuevos) {
     setCargandoTop(true);
@@ -167,13 +149,12 @@ export default function Dashboard() {
           )}
         </Card>
         <Card className="p-5">
-          <h2 className="text-sm font-semibold">Qué puedes hacer ahora</h2>
-          <div className="relative overflow-hidden rounded-xl border border-teal/20 bg-teal/5 px-4 py-6 text-center dark:bg-teal/10 sm:px-6 sm:py-7">
-            <p className="font-serif text-base italic leading-relaxed text-slate-700 dark:text-slate-200 sm:text-lg">“{fraseCalma}”</p>
-            <p className="text-muted mt-2 text-[10px] uppercase tracking-[0.18em]">Un momento de calma para enfocar tu siguiente paso</p>
-            <div className="mx-auto mt-5 flex h-44 w-full max-w-[15rem] items-center justify-center overflow-hidden rounded-2xl bg-white/70 p-2 dark:bg-slate-900/50 sm:h-52 sm:max-w-[18rem]">
-              <img src={personaje.src} alt={personaje.alt} className="h-full w-full object-contain" />
-            </div>
+          <h2 className="text-lg font-bold">Accesos rápidos</h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+            <Link href="/app/oportunidades" className={buttonStyles({variant: "outline"})}>Explorar oportunidades</Link>
+            <Link href="/app/alertas" className={buttonStyles({variant: "outline"})}>Revisar alertas ({m.alertas_no_leidas})</Link>
+            <Link href="/app/ofertas" className={buttonStyles({variant: "outline"})}>Preparar ofertas</Link>
+            <Link href="/app/perfil" className={buttonStyles({variant: "outline"})}>Ajustar mi perfil</Link>
           </div>
         </Card>
       </div>
