@@ -263,7 +263,8 @@ summary:focus-visible, [role=tab]:focus-visible { outline: 3px solid var(--focus
 .hero-lens {
   position: absolute;
   width: clamp(3rem, 6.5vw, 6rem);
-  inset-block-start: -1.8rem;
+  inset-block-start: 0;
+  transform: translateY(-84%);
   inset-inline-end: .75rem;
   pointer-events: none;
   filter: drop-shadow(3px 3px 0 var(--ink-950));
