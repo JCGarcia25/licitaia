@@ -1,3 +1,5 @@
+@import "./design-tokens.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -38,36 +40,20 @@
   }
 }
 
-:root {
-  --bg: #f4f7fb;
-  --surface: #ffffff;
-  --text: #132238;
-  --muted: #56677d;
-  --border: #dfe7f0;
-}
-
-.dark {
-  --bg: #071426;
-  --surface: #0c2136;
-  --text: #e8f0f9;
-  --muted: #93a7bd;
-  --border: #1c3a52;
-}
-
 html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
 
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-body);
   letter-spacing: -0.01em;
 }
 
 .surface-card {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  box-shadow: 0 8px 28px rgba(25, 55, 90, .06);
+  border: 2px solid var(--outline);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-press);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -82,14 +68,14 @@ body {
     radial-gradient(50% 40% at 20% 20%, rgba(29, 98, 240, .16) 0%, transparent 55%);
 }
 
-::selection { background: rgba(20, 184, 166, .3); }
+::selection { background: var(--lime-400); color: var(--ink-950); }
 
 button, input, select, textarea { font-family: inherit; }
 select { color: var(--text); color-scheme: light; }
 select option { background: #ffffff; color: #132238; }
 .dark select { color-scheme: dark; }
 .dark select option { background: #0c2136; color: #e8f0f9; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #0f766e; outline-offset: 2px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* Scrollbar discreta */
 * { scrollbar-width: thin; scrollbar-color: rgba(120,140,160,.4) transparent; }
@@ -116,7 +102,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .app-main .surface-card { border-radius: 12px; }
   .app-main p, .app-main label, .app-main button, .app-main input,
   .app-main select, .app-main textarea { max-width: 100%; }
-  .app-main button { min-height: 2.5rem; }
+  .app-main button { min-height: 2.75rem; }
   /* Evita el zoom automático de Safari y mantiene una lectura cómoda. */
   input, select, textarea { font-size: 16px !important; }
   .app-main .grid { min-width: 0; }
@@ -140,7 +126,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 /* Shared accessible controls and native mobile navigation. */
-:root:not(.dark) .text-teal { color: #0f766e; }
+:root:not(.dark) .text-teal { color: var(--accent-text); }
 .dark :focus-visible { outline-color: #5eead4; }
 .app-menu::backdrop { background: rgb(2 6 23 / .6); }
 .app-menu { overflow-y: auto; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
@@ -184,3 +170,64 @@ summary { min-height: 44px; align-content: center; }
 :root:not(.dark) :is(.text-red-300, .text-red-400, .text-red-500, .text-red-600) { color: #b91c1c; }
 .dark :is(.text-red-500, .text-red-600) { color: #fca5a5; }
 .dark .text-amber-700 { color: #fcd34d; }
+
+
+@layer components {
+  .brand-button {
+    border: 2px solid var(--outline);
+    border-radius: var(--radius-control);
+    box-shadow: 3px 3px 0 var(--outline);
+    font-weight: 700;
+    transition: box-shadow 180ms ease, transform 180ms ease, background-color 180ms ease;
+  }
+  .brand-button:not(:disabled):is(:hover, :active) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--outline); }
+  .brand-button--primary { background: var(--lime-400); color: var(--ink-950); }
+  .brand-button--outline { background: var(--surface); color: var(--text); }
+  .brand-button--ghost { border-color: transparent; box-shadow: none; }
+  .brand-button--danger { background: var(--pink-500); color: var(--ink-950); }
+  .brand-field { border-width: 2px; border-radius: var(--radius-control); font-size: 1rem; }
+  .brand-badge { border: 1px solid currentColor; }
+}
+h1, .public-site h2 { font-family: var(--font-display); font-weight: 400; letter-spacing: -.035em; }
+input:is([type=checkbox], [type=radio]) { accent-color: var(--violet-600); }
+summary:focus-visible, [role=tab]:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.surface-card.shadow-card, .surface-card.shadow-lift { box-shadow: var(--shadow-press); }
+.app-shell :is(aside, header), .public-site > :is(header, footer) { border-width: 0; border-style: solid; border-color: var(--outline); }
+.app-shell aside { border-right-width: 2px; }
+.app-shell header, .public-site > header { border-bottom-width: 2px; background: var(--surface); }
+.public-site > footer { border-top-width: 2px; }
+.app-shell nav a[aria-current=page] { background: var(--lime-400); color: var(--ink-950); box-shadow: inset 0 0 0 2px var(--ink-950); }
+.app-main thead { background: var(--bg); }
+.app-main :is(td, th) { padding-inline: .65rem; }
+.brand-empty::before {
+  content: "";
+  display: block;
+  width: 32px;
+  height: 32px;
+  background: var(--lime-400);
+  border: 2px solid var(--ink-950);
+  box-shadow: 3px 3px 0 var(--outline);
+  margin: 0 auto 1rem;
+  border-radius: 32% 45% 30% 20%;
+  transform: rotate(-9deg);
+}
+.score-burst {
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  text-align: center;
+  color: var(--ink-950);
+  background: var(--lime-400);
+  clip-path: polygon(50% 0%, 60% 12%, 75% 5%, 80% 20%, 95% 25%, 88% 40%, 100% 50%, 88% 60%, 95% 75%, 80% 80%, 75% 95%, 60% 88%, 50% 100%, 40% 88%, 25% 95%, 20% 80%, 5% 75%, 12% 60%, 0% 50%, 12% 40%, 5% 25%, 20% 20%, 25% 5%, 40% 12%);
+  font-weight: 700;
+  line-height: 1;
+  animation: burst-in 200ms cubic-bezier(.2,.85,.4,1.2) both;
+}
+.score-burst[data-tone=amber] { background: var(--yellow-400); }
+.score-burst[data-tone=red] { background: #ffaaca; }
+@keyframes burst-in { from { transform: scale(.85); opacity: .6; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .brand-button { transition: none; }
+}

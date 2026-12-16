@@ -7,17 +7,16 @@ const config: Config = {
     extend: {
       colors: {
         brand: {
-          50: "#eef6ff",
-          100: "#d9ebff",
-          200: "#bcdcff",
-          300: "#8ec6ff",
-          400: "#59a5ff",
-          500: "#3381fb",
-          600: "#1d62f0",
-          700: "#154ddc",
-          800: "#1840b1",
-          900: "#0B3B67",
-          950: "#072a4a",
+          50: "#f5efff",
+          100: "#ebdfff",
+          200: "#dbcbff",
+          300: "#c8afff",
+          400: "#a57df7",
+          500: "#8750f1",
+          600: "var(--violet-600)",
+          700: "#4614b9",
+          800: "var(--violet-900)",
+          900: "var(--navy-900)",
         },
         teal: {
           DEFAULT: "#14B8A6",
@@ -26,7 +25,7 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],
+        sans: ["DM Sans", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],
       },
       boxShadow: {
         card: "0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.1)",
