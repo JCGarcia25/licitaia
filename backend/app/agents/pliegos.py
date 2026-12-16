@@ -39,6 +39,8 @@ _RE_ENTIDAD = re.compile(r"(?:entidad\s+(?:contratante|contratante:|estatal)|ent
 _RE_MODALIDAD = re.compile(r"(?:modalidad\s+de\s+selección|modalidad)\s*[:\-]?\s*([^\n]{5,120})", re.IGNORECASE)
 _RE_CRA = re.compile(r"(?:criterios?\s+de\s+evaluación|matriz\s+de\s+evaluación)", re.IGNORECASE)
 
+_RE_PUNTAJE = re.compile(r"\d+(?:[.,]\d+)?\s*(?:puntos?\b|%|pts?\.?(?=\s|$))", re.IGNORECASE)
+
 _TRIGGERS_REQUISITO = re.compile(
     r"(deber[aá]n?|debe[rn]?|obligatori\w*|requisito\w*|experiencia\s+(?:acreditad\w*|espec[íi]fic\w*|similar\w*)|"
     r"garant[íi]a|p[óo]liza|certificaci[óo]n|habilitante|causal\s+de\s+(?:rechazo|desvirtuaci[óo]n)|"
@@ -78,7 +80,7 @@ class AnalisisPliego:
 
 # ---------- Extracción de texto ----------
 
-def extract_text(filename: str, data: bytes) -> list[tuple[int, str]]:
+def extract_text(filename: str, data: bytes) -> list[tuple[int | str, str]]:
     """Devuelve [(pagina_o_indice, texto)] según el formato.
 
     Documentos corruptos o ilegibles devuelven texto vacío (el analista reporta
@@ -101,7 +103,15 @@ def extract_text(filename: str, data: bytes) -> list[tuple[int, str]]:
             import docx
 
             doc = docx.Document(io.BytesIO(data))
-            return [(i + 1, p.text) for i, p in enumerate(doc.paragraphs) if p.text.strip()]
+            blocks: list[tuple[int | str, str]] = []
+            # Preserve the existing paragraph citation numbers and cite tables
+            # separately so their cells can be located in the original document.
+            blocks.extend((i, p.text) for i, p in enumerate(doc.paragraphs, 1) if p.text.strip())
+            for i, table in enumerate(doc.tables, 1):
+                rows = [" ".join(cell.text.strip() for cell in row.cells if cell.text.strip()) for row in table.rows]
+                if any(rows):
+                    blocks.append((f"tabla {i}", "\n".join(rows)))
+            return blocks
         if name.endswith((".xlsx", ".xls")):
             import openpyxl
 
@@ -131,9 +141,18 @@ def _parse_fecha_colo(valor: str) -> str:
     return valor.strip()[:40]
 
 
-def analizar_documento(filename: str, data: bytes, perfil: dict | None = None) -> AnalisisPliego:
+def _referencia(filename: str, number: int | str) -> str:
+    if isinstance(number, str):
+        return number
+    return f"p. {number}" if filename.lower().endswith(".pdf") else f"sección {number}"
+
+
+def analizar_documento(
+    filename: str, data: bytes, perfil: dict | None = None, *, pages: list[tuple[int | str, str]] | None = None
+) -> AnalisisPliego:
     try:
-        pages = extract_text(filename, data)
+        if pages is None:
+            pages = extract_text(filename, data)
     except Exception as exc:
         return AnalisisPliego(resumen={
             "error": f"No fue posible leer el documento ({type(exc).__name__}).",
@@ -150,13 +169,12 @@ def analizar_documento(filename: str, data: bytes, perfil: dict | None = None) -
     analisis = AnalisisPliego()
     resumen = analisis.resumen
 
-    def _buscar(rx: re.Pattern, span_pages: bool = True) -> tuple[str | None, str]:
+    def _buscar(rx: re.Pattern) -> tuple[re.Match | None, str]:
         """Busca la primera coincidencia y su página/sección."""
         for num, text in pages:
             m = rx.search(text)
             if m:
-                ref = f"p. {num}" if str(filename).lower().endswith(".pdf") else f"sección {num}"
-                return m, ref
+                return m, _referencia(filename, num)
         return None, ""
 
     m, ref = _buscar(_RE_OBJETO)
@@ -194,12 +212,32 @@ def analizar_documento(filename: str, data: bytes, perfil: dict | None = None) -
         "referencia": ref,
         "confianza": "medio" if m else "bajo",
     }
-    m, ref = _buscar(_RE_CRA)
+    criterio = None
+    ref = ""
+    lines = [(num, line) for num, text in pages for line in text.splitlines() if line.strip()]
+    for index, (num, line) in enumerate(lines):
+        heading = _RE_CRA.search(line)
+        if not heading:
+            continue
+        if not ref:
+            ref = _referencia(filename, num)
+        candidate = line[heading.end():].strip(" :–-")
+        scored_lines = [(num, candidate)] if _RE_PUNTAJE.search(candidate) else []
+        for following_num, following in lines[index + 1:index + 11]:
+            if _RE_CRA.search(following) or not _RE_PUNTAJE.search(following):
+                break
+            scored_lines.append((following_num, following.strip()))
+        if scored_lines:
+            criterio = " · ".join(text for _, text in scored_lines)
+            ref = ", ".join(dict.fromkeys(_referencia(filename, number) for number, _ in scored_lines))
+            break
+    if ref and not criterio:
+        criterio = "Revisa los criterios de evaluación en la referencia indicada."
     resumen["criterios_evaluacion"] = {
-        "valor": ("El documento menciona criterios de evaluación; revisar la sección correspondiente." if m else None),
+        "valor": criterio,
         "documento": filename,
         "referencia": ref,
-        "confianza": "medio" if m else "bajo",
+        "confianza": "medio" if criterio else "bajo",
     }
 
     # --- Requisitos por página, con cita y tipo ---
@@ -213,7 +251,7 @@ def analizar_documento(filename: str, data: bytes, perfil: dict | None = None) -
                 continue
             tipo = _clasifica_tipo(sent)
             excl = bool(_EXCLUYENTE.search(sent))
-            refs = f"p. {num}" if str(filename).lower().endswith(".pdf") else f"sección {num}"
+            refs = _referencia(filename, num)
             obs = ""
             estado = "Por verificar"
             bajo = sent.lower()
