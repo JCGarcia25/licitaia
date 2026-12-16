@@ -128,7 +128,7 @@ function AuthenticatedLayout({ children }: { children: ReactNode }) {
                 >
                   <span className="w-4 text-center">{n.icon}</span>
                   {n.label}
-                  {["/app/ofertas", "/app/alertas", "/app/sincronizacion"].includes(n.href) && !plan?.es_pro && <span className="ml-auto rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">PRO</span>}
+                  {["/app/ofertas", "/app/alertas", "/app/sincronizacion"].includes(n.href) && !plan?.es_pro && <span className="ml-auto rounded-full border border-[var(--ink-950)] bg-[var(--yellow-400)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--ink-950)]">PRO</span>}
                 </Link>
               );
             })}
