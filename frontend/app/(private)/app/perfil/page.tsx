@@ -2,6 +2,7 @@
 /* Perfil empresarial: alimentación directa del Cazador de Oportunidades. */
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { RiegoPilot } from "@/components/riego-pilot";
 import { Button, Card, CardHeader, Field, Input, MessageModal, Select, Spinner, Textarea } from "@/components/ui";
 
 type Profile = {
@@ -79,6 +80,14 @@ export default function Perfil() {
   const texto = (arr: string[] | undefined) => (arr || []).join(", ");
   const num = (v: string) => (v === "" ? null : Number(v.replace(/[^\d.]/g, "")));
 
+  function agregarSugerencias(keywords: string[], codes: string[]) {
+    setListas((prev) => ({
+      ...prev,
+      keywords: texto([...new Set([...lista(prev.keywords ?? ""), ...keywords])]),
+      unspsc_codes: texto([...new Set([...lista(prev.unspsc_codes ?? ""), ...codes])]),
+    }));
+  }
+
   if (!p) return <Spinner />;
 
   return (
@@ -87,6 +96,8 @@ export default function Perfil() {
         <h1 className="text-xl font-bold tracking-tight">Perfil de la empresa</h1>
         <p className="text-muted text-sm">Estos datos alimentan al Cazador de Oportunidades. A mayor detalle, mejores coincidencias.</p>
       </div>
+
+      {process.env.NEXT_PUBLIC_API_URL === "https://dev.mysecop.co" && <RiegoPilot onApply={agregarSugerencias} />}
 
       <Card>
         <CardHeader title="Identificación" />
