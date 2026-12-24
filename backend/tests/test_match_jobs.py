@@ -212,3 +212,20 @@ def test_limite_global_por_usuarios_y_reintentos_acotados(match_factory):
         event.remove(db.get_bind(), 'before_cursor_execute', fail)
         jobs.resume_job(db, second); db.commit()
         assert jobs.process_batch(db, second.id)['status'] == 'COMPLETED'
+
+
+def test_worker_recupera_unspsc_v1_de_oportunidad_ya_importada(match_factory, monkeypatch):
+    from app.services.matcher import score_opportunity
+
+    monkeypatch.setattr(jobs, "score_opportunity", score_opportunity)
+    user_id = prepare(match_factory, 1)
+    with match_factory() as db:
+        profile = db.query(CompanyProfile).filter_by(user_id=user_id).one()
+        profile.unspsc_codes = ["70171604"]
+        opportunity = db.query(Opportunity).one()
+        opportunity.raw_json = {"codigo_principal_de_categoria": "V1.70171604"}
+        db.commit()
+    run_job(match_factory, user_id)
+    with match_factory() as db:
+        match = db.query(UserOpportunity).filter(current_score_condition()).one()
+        assert any(reason["factor"] == "Código UNSPSC" for reason in match.reasons)

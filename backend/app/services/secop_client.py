@@ -247,13 +247,18 @@ def _clean(value) -> str | None:
     return s
 
 
+def normalize_unspsc(raw) -> str | None:
+    code = (_clean(raw) or "").strip()
+    if re.fullmatch(r"V1\.\d{8}", code):
+        return code[3:]
+    return code if re.fullmatch(r"\d{2,10}", code) else None
+
+
 def normalize_row(source: str, row: dict) -> dict:
     """Normaliza una fila cruda de Socrata al modelo Opportunity."""
     m = FIELD_MAP[source]
     estado = (_as_str(row.get(m["estado"])) or "").strip()
-    unspsc = _clean(row.get(m.get("unspsc_code", "")))
-    if unspsc and not re.fullmatch(r"\d{2,10}", unspsc):
-        unspsc = None  # la fuente a veces entrega valores no-UNSPSC (p. ej. 'V1.80111701')
+    unspsc = normalize_unspsc(row.get(m.get("unspsc_code", "")))
     return {
         "source": source,
         "source_id": _as_str(row.get(m["source_id"])) or "",

@@ -16,6 +16,7 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from app.services.embeddings import cosine_similarity, embed
+from app.services.secop_client import normalize_unspsc
 
 logger = logging.getLogger("licitaia.matcher")
 
@@ -31,9 +32,26 @@ ESTADOS_ABIERTOS = {"en proceso", "convocatoria", "publicada", "abierto", "activ
 
 _GENERIC_TERMS = set("servicio servicios prestacion profesional profesionales actividades actividad apoyo realizar entidad entidades publico publica publicas privados procesos proceso desarrollo suministro gestion integral tecnica tecnico informacion mantenimiento implementacion diseno empresa empresas sistemas sistema".split())
 
+_FRASES_RIEGO = frozenset({
+    "kits de riego", "riego por goteo", "sistema de riego", "sistemas de riego",
+    "sistemas de microaspersion", "mantenimiento de riego",
+    "asistencia tecnica agricola", "manejo eficiente del agua",
+})
+
+
+def _normalizar_texto(text: str) -> str:
+    folded = unicodedata.normalize("NFD", text.casefold())
+    text = "".join(c for c in folded if unicodedata.category(c) != "Mn")
+    return " ".join(re.findall(r"[a-z0-9]+", text))
+
+
 def domain_terms(text: str) -> set[str]:
-    text = ''.join(c for c in unicodedata.normalize('NFD', text.casefold()) if unicodedata.category(c) != 'Mn')
-    return {word for word in re.findall(r'[a-z0-9]+', text) if len(word) >= 5 and word not in _GENERIC_TERMS}
+    return {word for word in _normalizar_texto(text).split() if len(word) >= 5 and word not in _GENERIC_TERMS}
+
+
+def codigo_oportunidad(code, raw_json) -> str | None:
+    # Antes de normalizar V1, las filas guardaron el código solo en raw_json.
+    return normalize_unspsc(code) or normalize_unspsc((raw_json or {}).get("codigo_principal_de_categoria"))
 
 
 @dataclass
@@ -85,17 +103,25 @@ def score_opportunity(profile: dict, opp: dict, profile_vector: list[float] | No
         })
 
     # --- Palabras clave y UNSPSC (verificables en el registro) ---
+    frases_perfil = {_normalizar_texto(k) for k in (profile.get("keywords") or [])} & _FRASES_RIEGO
+    objeto_normalizado = f" {_normalizar_texto(opp.get('objeto') or '')} " if frases_perfil else ""
+    frases = sorted(frase for frase in frases_perfil if f" {frase} " in objeto_normalizado)
     hits = sorted(domain_terms(" ".join(keywords)) & domain_terms(texto_objeto))[:12]
-    kw_parcial = 0.0
-    if keywords and hits:
-        kw_parcial = PESOS["keywords_unspsc"] * min(1.0, len(hits) / max(1, min(3, len(keywords))))
-        score += kw_parcial
+    if frases:
+        score += PESOS["keywords_unspsc"]
+        reasons.append({
+            "factor": "Frase del rubro",
+            "detalle": f"El título del proceso coincide con estas frases del perfil: {', '.join(frases)}.",
+            "evidencia": (opp.get("objeto") or "")[:220],
+        })
+    elif hits:
+        score += PESOS["keywords_unspsc"] * min(1.0, len(hits) / max(1, min(3, len(keywords))))
         reasons.append({
             "factor": "Palabras clave",
             "detalle": f"Coincidencias léxicas del perfil en el objeto: {', '.join(hits)}.",
             "evidencia": (opp.get("objeto") or "")[:220],
         })
-    opp_unspsc = str(opp.get("unspsc_code") or "")
+    opp_unspsc = codigo_oportunidad(opp.get("unspsc_code"), opp.get("raw_json"))
     if opp_unspsc and opp_unspsc in unspsc:
         score += PESOS["keywords_unspsc"] * 0.5
         reasons.append({
@@ -103,8 +129,6 @@ def score_opportunity(profile: dict, opp: dict, profile_vector: list[float] | No
             "detalle": f"La categoría principal del proceso ({opp_unspsc}) está en el perfil.",
             "evidencia": f"codigo_principal_de_categoria={opp_unspsc}",
         })
-    if not kw_parcial and not (opp_unspsc and opp_unspsc in unspsc):
-        pass  # sin coincidencia léxica: no se suman puntos ni se inventan razones
 
     # --- Ubicación ---
     dept = (opp.get("departamento") or "").strip().lower()
@@ -150,7 +174,11 @@ def score_opportunity(profile: dict, opp: dict, profile_vector: list[float] | No
             "detalle": "El proceso aparece cancelado o retirado en la fuente.",
             "evidencia": f"estado={opp.get('estado')}",
         })
-    elif not _estado_abierto(opp.get("estado")):
+    elif not _estado_abierto(opp.get("estado")) and not (
+        frases and (opp.get("estado") or "").strip().casefold() == "publicado"
+    ):
+        # Una frase del rubro en estado publicado conserva su puntaje.
+        # La vigencia sigue a cargo del filtro de oportunidades, no del puntaje.
         score *= 0.6  # procesos cerrados/adjudicados bajan de prioridad
 
     # Fase 3: retroalimentación del usuario ajusta el peso de cada factor (tope ±10)

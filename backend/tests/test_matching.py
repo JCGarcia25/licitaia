@@ -81,3 +81,33 @@ def test_estado_cerrado_reducido():
     cerrado = score_opportunity(PERFIL_TECH, {**OPP_TECH, "estado": "Adjudicado"})
     abierto = score_opportunity(PERFIL_TECH, OPP_TECH)
     assert cerrado.score < abierto.score
+
+
+def test_frase_riego_recupera_proceso_publicado_sin_promover_acompanamiento_generico():
+    profile = {
+        "productos_servicios": "Venta de mangueras y accesorios para riego",
+        "keywords": ["mangueras", "sistema de riego", "acompañamiento técnico a productores"],
+        "departamentos": ["Tolima", "Huila"],
+        "presupuesto_max": 250_000_000,
+    }
+    base = {"estado": "Publicado", "departamento": "Tolima", "valor": 33_000_000}
+    riego = {**base, "objeto": "Prestar servicios en el sistema de riego de una granja"}
+    hospital = {**base, "objeto": "Acompañamiento técnico para equipos de un hospital"}
+    relevant = score_opportunity(profile, riego, profile_vector=[0.0])
+    assert relevant.score >= 40
+    assert any(r["factor"] == "Frase del rubro" for r in relevant.reasons)
+    assert score_opportunity(profile, hospital, profile_vector=[0.0]).score < 40
+    indirecto = {**base, "objeto": "Compra de plántulas de cacao",
+                 "descripcion": "Proyecto de investigación que utiliza un sistema de riego"}
+    assert score_opportunity(profile, indirecto, profile_vector=[0.0]).score < 40
+    assert score_opportunity(profile, {**riego, "estado": "Cerrado"}, profile_vector=[0.0]).score < 40
+
+
+def test_match_usa_codigo_v1_del_registro_original():
+    result = score_opportunity(
+        {"unspsc_codes": ["70171604"]},
+        {"estado": "Publicado", "unspsc_code": None,
+         "raw_json": {"codigo_principal_de_categoria": "V1.70171604"}},
+        profile_vector=[0.0],
+    )
+    assert any(reason["factor"] == "Código UNSPSC" for reason in result.reasons)

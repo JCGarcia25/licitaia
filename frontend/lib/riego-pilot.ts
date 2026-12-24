@@ -1,6 +1,6 @@
 export const RUBROS_RIEGO = [
   { id: "equipos", nombre: "Equipos de riego", keywords: ["kits de riego", "riego por goteo"], codes: ["21101800"] },
-  { id: "instalacion", nombre: "Instalación y mantenimiento de riego", keywords: ["sistemas de microaspersión", "mantenimiento de riego"], codes: ["70171700", "70171709"] },
+  { id: "instalacion", nombre: "Instalación y mantenimiento de riego", keywords: ["sistemas de microaspersión", "mantenimiento de riego", "sistema de riego", "sistemas de riego"], codes: ["70171700", "70171709"] },
   { id: "asistencia", nombre: "Asistencia técnica agrícola", keywords: ["acompañamiento técnico a productores", "manejo eficiente del agua", "asistencia técnica agrícola"], codes: ["70171708", "70171604"] },
 ] as const;
 

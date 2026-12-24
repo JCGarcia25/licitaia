@@ -15,6 +15,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core.config import get_settings
 from app.db.models import CompanyProfile, MatchJob, MatchSlot, MatchScoreHistory, Opportunity, OpportunityEmbedding, UserOpportunity
+from app.services.matcher import codigo_oportunidad
 from app.services.match_versions import (algorithm_version, embedding_version, embedding_spec,
     embedding_model_label, embedding_content_version, opportunity_version, profile_version, current_score_condition)
 from app.services.opportunity_status import potentially_current_condition
@@ -67,6 +68,7 @@ def prepare(db, job_id, token):
         emb = vectors.get(row.id)
         cached = SimpleNamespace(model=emb.model, content_version=emb.content_version, vector=deepcopy(emb.vector)) if emb else None
         opp = SimpleNamespace(id=row.id, embedding=cached, **{k:getattr(row,k) for k in OPPORTUNITY_FIELDS})
+        opp.unspsc_code = codigo_oportunidad(opp.unspsc_code, row.raw_json)
         snapshot_rows.append({'opp':opp, 'version':opportunity_version(opp), 'skip':row.id in valid})
     snapshot = {'user_id':job.user_id,'cursor':job.cursor_id,'rows':snapshot_rows,
         'profile':deepcopy(profile_dict(profile)), 'weights':deepcopy(profile.learning_weights),

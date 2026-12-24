@@ -7,6 +7,7 @@ from sqlalchemy import and_, event, inspect, select
 from sqlalchemy.orm import Session, object_session
 
 from app.core.config import get_settings
+from app.services.matcher import codigo_oportunidad
 
 PROFILE_FIELDS = ('sector', 'actividades', 'productos_servicios', 'keywords', 'unspsc_codes',
                   'departamentos', 'presupuesto_min', 'presupuesto_max', 'modalidades',
@@ -65,6 +66,7 @@ _UNSET = object()
 def opportunity_version(opportunity, embedding=_UNSET):
     vector = opportunity.embedding if embedding is _UNSET else embedding
     values = {key: getattr(opportunity, key) for key in OPPORTUNITY_FIELDS}
+    values['unspsc_code'] = codigo_oportunidad(values['unspsc_code'], getattr(opportunity, 'raw_json', None))
     values['cancelled'] = bool(values['cancelled'])
     values['source'] = values['source'] or 'secop2_procesos'
     return digest([values, [vector.model, vector.content_version, vector.vector] if vector is not None else None])

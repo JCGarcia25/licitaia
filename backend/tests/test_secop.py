@@ -151,11 +151,13 @@ def test_url_como_diccionario_y_valores_no_definidos():
     assert data["departamento"] is None
 
 
-def test_unspsc_no_estandar_se_descarta():
+def test_unspsc_acepta_prefijo_v1_con_ocho_digitos():
     fila = dict(FILA_P6DX)
-    fila["codigo_principal_de_categoria"] = "V1.80111701"  # valor real observado, no es UNSPSC
+    fila["codigo_principal_de_categoria"] = "V1.80111701"
     data = normalize_row("secop2_procesos", fila)
-    assert data["unspsc_code"] is None
+    assert data["unspsc_code"] == "80111701"
+    fila["codigo_principal_de_categoria"] = "V1.80111701-extra"
+    assert normalize_row("secop2_procesos", fila)["unspsc_code"] is None
 
 
 def test_fecha_con_zona_horaria_y_fecha_invalida():

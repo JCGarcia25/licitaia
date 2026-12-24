@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Alert, CompanyProfile, Opportunity, UserOpportunity
 from app.services.embeddings import embed
-from app.services.matcher import domain_terms, score_opportunity
+from app.services.matcher import codigo_oportunidad, domain_terms, score_opportunity
 from app.services.opportunity_status import classify_opportunity
 from app.services.opportunity_filters import profile_constraints
 
@@ -61,7 +61,7 @@ def profile_is_configured(profile: CompanyProfile | None) -> bool:
 def has_profile_match(user_opportunity: UserOpportunity, profile: CompanyProfile, opportunity: Opportunity) -> bool:
     """Exige coincidencias actuales con la actividad o la categoría de la empresa."""
     codes = {str(code).strip() for code in (profile.unspsc_codes or [])}
-    if opportunity.unspsc_code and str(opportunity.unspsc_code).strip() in codes:
+    if codigo_oportunidad(opportunity.unspsc_code, getattr(opportunity, "raw_json", None)) in codes:
         return True
     profile_text = ' '.join(str(value or '') for value in (
         profile.sector, profile.actividades, profile.productos_servicios,
