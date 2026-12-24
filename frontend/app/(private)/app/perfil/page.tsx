@@ -3,6 +3,7 @@
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { RiegoPilot } from "@/components/riego-pilot";
+import { ProfileStart } from "@/components/profile-start";
 import { Button, Card, CardHeader, Field, Input, MessageModal, Select, Spinner, Textarea } from "@/components/ui";
 
 type Profile = {
@@ -24,6 +25,7 @@ const MUNICIPIOS = ["Bogotá D.C.", "Medellín", "Cali", "Barranquilla", "Cartag
 
 export default function Perfil() {
   const [p, setP] = useState<Profile | null>(null);
+  const [primerPerfil, setPrimerPerfil] = useState(false);
   const [msg, setMsg] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [listas, setListas] = useState<Record<string, string>>({});
@@ -33,6 +35,7 @@ export default function Perfil() {
     api<Profile | null>("/api/profile")
     .then((r) => {
       const perfil = r || VACIO;
+      setPrimerPerfil(r === null);
       setP(perfil);
       setListas({ certificaciones: texto(perfil.certificaciones), keywords: texto(perfil.keywords), unspsc_codes: texto(perfil.unspsc_codes), departamentos: texto(perfil.departamentos), municipios: texto(perfil.municipios), modalidades: texto(perfil.modalidades) });
     })
@@ -47,6 +50,7 @@ export default function Perfil() {
     try {
       const normalizadas = Object.fromEntries(Object.entries(listas).map(([key, value]) => [key, lista(value)]));
       await api("/api/profile", { method: "PUT", body: JSON.stringify({ ...p, ...normalizadas }) });
+      setPrimerPerfil(false);
       setMsg("");
       setModal({ title: "Perfil guardado", message: "Tus datos se actualizaron. Los cambios relevantes dejan recomendaciones pendientes de actualización. Consulta el progreso en Oportunidades.", tone: "success" });
     } catch (err) {
@@ -97,10 +101,16 @@ export default function Perfil() {
         <p className="text-muted text-sm">Estos datos alimentan al Cazador de Oportunidades. A mayor detalle, mejores coincidencias.</p>
       </div>
 
-      {process.env.NEXT_PUBLIC_API_URL === "https://dev.mysecop.co" && <RiegoPilot onApply={agregarSugerencias} />}
+      {process.env.NEXT_PUBLIC_API_URL === "https://dev.mysecop.co" && (
+        primerPerfil ? <ProfileStart onApply={agregarSugerencias} /> :
+          <details>
+            <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">Ver la simulación de riego en DEV</summary>
+            <RiegoPilot onApply={agregarSugerencias} />
+          </details>
+      )}
 
       <Card>
-        <CardHeader title="Identificación" />
+        <div id="datos-empresa" tabIndex={-1}><CardHeader title="Identificación" /></div>
         <div className="grid gap-4 p-5 lg:grid-cols-3">
           <Field label="Nombre comercial"><Input value={p.nombre_comercial} onChange={(e) => setP({ ...p, nombre_comercial: e.target.value })} /></Field>
           <Field label="Razón social"><Input value={p.razon_social} onChange={(e) => setP({ ...p, razon_social: e.target.value })} /></Field>
