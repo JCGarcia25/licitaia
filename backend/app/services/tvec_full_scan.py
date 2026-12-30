@@ -24,6 +24,17 @@ from app.services.match_versions import digest
 
 MAX_SOURCE_PAGES=1000
 BATCH_PAGES=2
+MAX_RESTARTS=3
+
+
+class PaginationChanged(ValueError):
+    """The source listing moved during the crawl."""
+
+
+def restart(progress):
+    if progress['restarts'] >= MAX_RESTARTS:
+        raise PaginationChanged('Source pagination remains unstable')
+    return new_progress(progress, progress['restarts'] + 1)
 
 
 def last_page(html):
@@ -59,18 +70,17 @@ class Client(source.Client):
         html=self.get('/eventos-cotizacion-tvec',{'Estado_1':'2','page':'0'})
         head=source.listing(html,allow_missing_dates=True);fingerprint=signature(head);pages=last_page(html)+1
         if progress['head'] and (progress['head']!=fingerprint or progress['total_pages']!=pages):
-            if progress['restarts']>=3:raise ValueError('Source pagination remains unstable')
-            progress=new_progress(progress,progress['restarts']+1)
+            progress=restart(progress)
         progress['head']=fingerprint;progress['total_pages']=pages
         seen=set(progress['seen']);counts=progress['counts']
         for page in range(progress['next_page'],min(pages,progress['next_page']+BATCH_PAGES)):
             rows=head if page==0 else source.listing(self.get('/eventos-cotizacion-tvec',{'Estado_1':'2','page':str(page)}),allow_missing_dates=True)
             if (page<pages-1 and len(rows)!=source.PAGE_SIZE) or (page==pages-1 and pages>1 and not rows):
-                raise ValueError('Source pagination shrank during scan')
+                return restart(progress),False
             for row in rows:
                 if time.monotonic()-started>150:raise TimeoutError('Full-scan batch budget expired')
                 ident=row['official_id']
-                if ident in seen:raise ValueError('Duplicate event across source pages; retain progress for review')
+                if ident in seen:return restart(progress),False
                 seen.add(ident);counts['rows']+=1
                 if row['kind']=='RFI':counts['rfi']+=1;continue
                 if row['kind']!='RFQ':counts['unknown']+=1;continue
@@ -93,8 +103,7 @@ class Client(source.Client):
             # Recheck the pagination boundary after reading the final page.
             final=self.get('/eventos-cotizacion-tvec',{'Estado_1':'2','page':'0'})
             if signature(source.listing(final,allow_missing_dates=True))!=fingerprint or last_page(final)+1!=pages:
-                if progress['restarts']>=3:raise ValueError('Source changed at completion')
-                return new_progress(progress,progress['restarts']+1),False
+                return restart(progress),False
             progress['complete']=True
         return progress,progress['complete']
 
@@ -119,7 +128,11 @@ def refresh_batch(db,expected_scan=None,client=None):
         if stale_delivery or cached:
             state.lease_token=None;state.lease_until=None;state.status='IDLE' if progress and progress['complete'] else 'SCANNING'
             db.commit();return {'status':'DONE','scan_id':progress['id'] if progress else None}
-        if not progress or progress['complete']:progress=new_progress(progress)
+        # A scheduled run starts fresh after an exhausted traversal or a
+        # legacy ValueError. Network failures still resume their cursor.
+        restart_failed = not expected_scan and state.error_type in {'PaginationChanged', 'ValueError'}
+        if not progress or progress['complete'] or restart_failed:
+            progress=new_progress(progress)
         state.scan_progress=deepcopy(progress);db.commit()
         progress,complete=(client or Client()).batch(progress) # No DB transaction during HTTP.
         source.configured(refresh=True);require_target(db)

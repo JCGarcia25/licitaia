@@ -17,6 +17,9 @@ from app.services.quota import check_quota, get_plan_limits, get_subscription, s
 router = APIRouter(prefix="/api/billing", tags=["suscripciones"])
 
 
+PRECIOS_COP = {"explorador": 0, "profesional": 59900, "corporativo": 149900}
+
+
 @router.get("/plans")
 def plans():
     limits = get_plan_limits()
@@ -24,21 +27,21 @@ def plans():
         {
             "plan": "explorador",
             "nombre": "MySECOP Free",
-            "precio_cop_mes": 0,
+            "precio_cop_mes": PRECIOS_COP["explorador"],
             "analyses_por_mes": limits["explorador"],
             "funcionalidades": ["Búsqueda de oportunidades", "Compatibilidad básica", "Guardar oportunidades"],
         },
         {
             "plan": "profesional",
             "nombre": "MySECOP Pro",
-            "precio_cop_mes": 59900,
+            "precio_cop_mes": PRECIOS_COP["profesional"],
             "analyses_por_mes": limits["profesional"],
             "funcionalidades": ["Todo Free", "Análisis de pliegos", "Evaluación de viabilidad", "Alertas por correo", "Preparador y exportación de ofertas", "Importación de documentos públicos"],
         },
         {
             "plan": "corporativo",
             "nombre": "MySECOP Pro Equipo",
-            "precio_cop_mes": 149900,
+            "precio_cop_mes": PRECIOS_COP["corporativo"],
             "analyses_por_mes": limits["corporativo"],
             "funcionalidades": ["Todo Pro", "Usuarios y auditoría de empresa", "Mayor capacidad mensual"],
         },
@@ -53,7 +56,7 @@ def current(user: User = Depends(get_current_user), db: Session = Depends(get_db
         "plan": sub.plan,
         "nombre": "MySECOP Pro" if subscription_is_pro(sub) else "MySECOP Free",
         "es_pro": subscription_is_pro(sub),
-        "precio_cop_mes": 59900 if sub.plan == "profesional" else (149900 if sub.plan == "corporativo" else 0),
+        "precio_cop_mes": PRECIOS_COP.get(sub.plan, 0),
         "status": sub.status,
         "provider": sub.provider,
         "checkout_url": sub.checkout_url,
@@ -96,6 +99,8 @@ def subscribe(data: SubscribeIn, user: User = Depends(get_current_user), db: Ses
         db.commit()
         return {"plan": sub.plan, "status": sub.status, "checkout_url": None}
     if settings.billing_provider == "mercadopago":
+        if data.plan != "profesional":
+            raise HTTPException(422, "El plan Corporativo se gestiona con el equipo comercial.")
         if not settings.mercadopago_access_token:
             raise HTTPException(503, "Mercado Pago no está configurado todavía en el servidor.")
         sub = get_subscription(db, user)
@@ -104,7 +109,7 @@ def subscribe(data: SubscribeIn, user: User = Depends(get_current_user), db: Ses
             "external_reference": f"mysecop-user-{user.id}",
             "payer_email": settings.mercadopago_test_payer_email or user.email,
             "back_url": settings.mercadopago_back_url,
-            "auto_recurring": {"frequency": 1, "frequency_type": "months", "transaction_amount": 59900, "currency_id": "COP"},
+            "auto_recurring": {"frequency": 1, "frequency_type": "months", "transaction_amount": PRECIOS_COP["profesional"], "currency_id": "COP"},
             "status": "pending",
         }
         try:

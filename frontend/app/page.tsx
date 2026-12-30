@@ -45,24 +45,19 @@ const FUNCIONES = [
 
 const PLANES = [
   {
-    nombre: "Explorador", precio: "Gratis", detalle: "Para conocer la plataforma",
-    rasgos: ["Perfil empresarial completo", "20 oportunidades puntuadas al mes", "3 análisis de pliegos al mes", "Alertas in-app básicas"],
-    cta: "Comenzar gratis", destacado: false,
+    nombre: "Explorador", precio: "Gratis", detalle: "Para encontrar tus primeras oportunidades",
+    rasgos: ["Perfil de empresa", "Búsqueda y filtros", "Compatibilidad básica", "Guardado de oportunidades"],
+    cta: "Comenzar gratis", href: "/registro", destacado: false,
   },
   {
-    nombre: "Profesional", precio: "$ 290.000 COP", detalle: "por mes · todo el equipo comercial",
-    rasgos: ["Oportunidades y alertas ilimitadas", "Análisis de pliegos ilimitado", "Evaluador de viabilidad configurable", "Preparador de ofertas y exportación", "Recordatorios de cierre y resumen diario"],
-    cta: "Probar 30 días", destacado: true,
+    nombre: "Profesional", precio: "$ 59.900 COP", detalle: "por mes · MySECOP Pro",
+    rasgos: ["Todo lo de Explorador", "Análisis de pliegos y evaluación de viabilidad", "Alertas por correo", "Preparador de ofertas y exportación"],
+    cta: "Empezar con Profesional", href: "/registro", destacado: true,
   },
   {
-    nombre: "Independiente", precio: "$ 59.900 COP", detalle: "por mes · para una persona",
-    rasgos: ["Oportunidades y alertas ilimitadas", "Análisis de pliegos ilimitado", "Evaluador de viabilidad configurable", "Preparador de ofertas y exportación", "Recordatorios de cierre y resumen diario"],
-    cta: "Comenzar con Independiente", destacado: false,
-  },
-  {
-    nombre: "Corporativo", precio: "A la medida", detalle: "consorcios y gerencias de contratación",
-    rasgos: ["Múltiples perfiles de empresa", "Historial de contratos y competencia", "Soporte prioritario y capacitación", "Integraciones y SSO"],
-    cta: "Hablar con ventas", destacado: false,
+    nombre: "Corporativo", precio: "$ 149.900 COP", detalle: "por mes · MySECOP Pro Equipo",
+    rasgos: ["Todo lo de Profesional", "Usuarios y auditoría de empresa", "Mayor capacidad mensual de análisis"],
+    cta: "Hablar con ventas", href: "/contacto", destacado: false,
   },
 ];
 
@@ -247,11 +242,11 @@ export default function Landing() {
         <div className="mx-auto max-w-6xl px-5">
           <h2 className="text-center text-3xl font-bold tracking-tight">Planes y precios</h2>
           <p className="text-muted mt-3 text-center">Precios en pesos colombianos (COP). Sin contratos de permanencia.</p>
-          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-12 grid gap-6 md:grid-cols-3">
             {PLANES.map((p) => (
               <div key={p.nombre} className={`surface-card relative flex flex-col p-5 xl:p-7 ${p.destacado ? "shadow-lift ring-2 ring-teal" : "shadow-card"}`}>
                 {p.destacado ? (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-teal px-3 py-1 text-[11px] font-semibold text-slate-950">Más elegido</span>
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-teal px-3 py-1 text-[11px] font-semibold text-slate-950">MySECOP Pro</span>
                 ) : null}
                 <h3 className="font-semibold">{p.nombre}</h3>
                 <p className="mt-2 text-2xl font-extrabold">{p.precio}</p>
@@ -262,7 +257,7 @@ export default function Landing() {
                     <li key={r} className="flex gap-2"><span className="text-teal">✓</span><span className="text-muted">{r}</span></li>
                   ))}
                 </ul>
-                <Link href="/registro" className={buttonStyles({ variant: p.destacado ? "primary" : "outline", className: "mt-auto min-h-14 w-full py-3" })}>{p.cta}</Link>
+                <Link href={p.href} className={buttonStyles({ variant: p.destacado ? "primary" : "outline", className: "mt-auto min-h-14 w-full py-3" })}>{p.cta}</Link>
               </div>
             ))}
           </div>

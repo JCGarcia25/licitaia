@@ -86,3 +86,37 @@ def test_full_scan_missing_dates_excluded_and_pager_budget_fail_closed():
     assert parsed[0]['kind']=='UNKNOWN'
     with pytest.raises(ValueError):quotes.listing(table([row]))
     with pytest.raises(ValueError):full.last_page('<a href="/eventos-cotizacion-tvec?Estado_1=2&amp;page=1000">última</a>')
+
+
+@pytest.mark.parametrize("change", ["duplicate", "short_page"])
+def test_mid_scan_pagination_drift_starts_new_generation_and_keeps_publication(scan, change):
+    db = scan
+    quotes.refresh(db, Fake())
+    previous = db.get(Snapshot, quotes.SOURCE).published_snapshot
+    c = Pages()
+    first = full.refresh_batch(db, client=c)
+    original = deepcopy(c.pages[2])
+    if change == "duplicate":
+        c.pages[2][0] = c.pages[0][0]
+    else:
+        c.pages[2] = []
+    restarted = full.refresh_batch(db, first["scan_id"], c)
+    assert restarted["status"] == "MORE"
+    assert restarted["scan_id"] != first["scan_id"] and restarted["pages"] == 0
+    assert db.get(Snapshot, quotes.SOURCE).published_snapshot == previous
+    c.pages[2] = original
+    following = full.refresh_batch(db, restarted["scan_id"], c)
+    assert full.refresh_batch(db, following["scan_id"], c)["status"] == "DONE"
+
+
+def test_scheduled_run_recovers_legacy_value_error_without_reusing_cursor(scan):
+    db = scan
+    c = Pages()
+    first = full.refresh_batch(db, client=c)
+    state = db.get(Snapshot, quotes.SOURCE)
+    state.status, state.error_type = "ERROR", "ValueError"
+    db.commit()
+    second = full.refresh_batch(db, client=c)
+    assert second["scan_id"] != first["scan_id"]
+    assert second["status"] == "MORE" and second["pages"] == 2
+    assert full.refresh_batch(db, second["scan_id"], c)["status"] == "DONE"
