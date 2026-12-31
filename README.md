@@ -29,6 +29,24 @@ docker compose up --build
 
 ## Despliegue en VPS
 
+### GitHub Actions
+
+Los despliegues de `develop`, `staging` y `main` usan GHCR. Tras las pruebas,
+BuildKit reutiliza la caché de GitHub Actions y publica las imágenes de backend
+y frontend. El frontend incluye la salida `standalone` de Next.js y sus recursos
+estáticos. Cada ambiente compila con su propio dominio.
+
+El repositorio necesita permiso de escritura sobre ambos paquetes de GHCR.
+El despliegue usa el token de lectura del job y el Docker del VPS mediante SSH.
+El VPS necesita acceso a GHCR y el usuario SSH debe poder ejecutar Docker.
+No se guarda un token de GitHub en el servidor.
+
+Ambas imágenes se descargan por digest antes de etiquetarlas para Compose.
+Si una descarga falla, revisa el acceso a los paquetes y la conexión del VPS
+antes de reintentar. La primera ejecución llena la caché.
+
+### Despliegue manual
+
 Para desplegar en un servidor que ya aloja otros proyectos, usa el script
 `scripts/deploy.sh`. No ejecuta `docker compose down` ni detiene contenedores
 de otros proyectos; utiliza puertos locales separados y un volumen persistente

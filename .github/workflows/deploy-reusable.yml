@@ -21,14 +21,59 @@ concurrency:
   group: licitaia-${{ inputs.environment_name }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
     with:
       frontend_in_docker: true
 
-  deploy:
+  build:
     needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      backend: ${{ steps.registry.outputs.prefix }}-backend@${{ steps.backend.outputs.digest }}
+      frontend: ${{ steps.registry.outputs.prefix }}-frontend@${{ steps.frontend.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: registry
+        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publicar backend
+        id: backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: ${{ steps.registry.outputs.prefix }}-backend:${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+      - name: Compilar, verificar TypeScript y publicar frontend
+        id: frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          build-args: NEXT_PUBLIC_API_URL=https://${{ inputs.domain }}
+          push: true
+          tags: ${{ steps.registry.outputs.prefix }}-frontend:${{ inputs.environment_name }}-${{ github.sha }}
+          cache-from: type=gha,scope=frontend-${{ inputs.environment_name }}
+          cache-to: type=gha,scope=frontend-${{ inputs.environment_name }},mode=max
+
+  deploy:
+    needs: build
+    permissions:
+      contents: read
+      packages: read
     name: Deploy ${{ inputs.environment_name }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment_name }}
@@ -37,22 +82,18 @@ jobs:
       - name: Checkout del commit a desplegar
         uses: actions/checkout@v4
 
-      - name: Construir imágenes y verificar TypeScript
-        env:
-          PROJECT_NAME: ${{ inputs.project_name }}
-          DOMAIN: ${{ inputs.domain }}
-        run: |
-          docker build -t "${PROJECT_NAME}-api:latest" ./backend
-          docker tag "${PROJECT_NAME}-api:latest" "${PROJECT_NAME}-worker:latest"
-          docker tag "${PROJECT_NAME}-api:latest" "${PROJECT_NAME}-beat:latest"
-          docker tag "${PROJECT_NAME}-api:latest" "${PROJECT_NAME}-migrate:latest"
-          docker build --build-arg "NEXT_PUBLIC_API_URL=https://${DOMAIN}" \
-            -t "${PROJECT_NAME}-frontend:latest" ./frontend
-          docker run --rm "${PROJECT_NAME}-frontend:latest" ./node_modules/.bin/tsc --noEmit
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
 
       - name: Configure SSH
         shell: bash
         env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
@@ -62,32 +103,31 @@ jobs:
           chmod 600 "$HOME/.ssh/licitaia_deploy"
           printf '%s\n' "$VPS_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           chmod 644 "$HOME/.ssh/known_hosts"
+          cat > "$HOME/.ssh/config" <<EOF
+          Host licitaia-vps
+            HostName $VPS_HOST
+            User $VPS_USER
+            Port ${VPS_PORT:-22}
+            IdentityFile ~/.ssh/licitaia_deploy
+            BatchMode yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 15
+          EOF
 
       - name: TVEC DEV preflight
         if: ${{ inputs.enable_tvec_dev && inputs.environment_name == 'development' }}
         shell: bash
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_PORT: ${{ secrets.VPS_PORT }}
           RELEASE_SHA: ${{ github.sha }}
         run: |
           set -Eeuo pipefail
-          : "${VPS_PORT:=22}"
-          ssh -i "$HOME/.ssh/licitaia_deploy" -p "$VPS_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
-            "$VPS_USER@$VPS_HOST" "cd /home/administrator/licitaia-development && bash -s -- preflight '$RELEASE_SHA'" < scripts/tvec-dev-deploy.sh
+          ssh licitaia-vps "cd /home/administrator/licitaia-development && bash -s -- preflight '$RELEASE_SHA'" < scripts/tvec-dev-deploy.sh
 
       - name: Liberar basura Docker en el VPS
         shell: bash
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_PORT: ${{ secrets.VPS_PORT }}
         run: |
           set -Eeuo pipefail
-          : "${VPS_PORT:=22}"
-          ssh_args=(-i "$HOME/.ssh/licitaia_deploy" -p "$VPS_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
-          ssh "${ssh_args[@]}" "$VPS_USER@$VPS_HOST" bash -s <<'REMOTE'
+          ssh licitaia-vps bash -s <<'REMOTE'
           set -Eeuo pipefail
           exec 9>/tmp/licitaia-docker-cleanup.lock
           if flock -w 120 9; then
@@ -99,46 +139,33 @@ jobs:
           fi
           REMOTE
 
-      - name: Transferir imágenes
-        shell: bash
+      - name: Descargar capas de GHCR en el VPS
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_PORT: ${{ secrets.VPS_PORT }}
+          DOCKER_HOST: ssh://licitaia-vps
           PROJECT_NAME: ${{ inputs.project_name }}
+          BACKEND: ${{ needs.build.outputs.backend }}
+          FRONTEND: ${{ needs.build.outputs.frontend }}
         run: |
           set -Eeuo pipefail
-          : "${VPS_PORT:=22}"
-          ssh_args=(-i "$HOME/.ssh/licitaia_deploy" -p "$VPS_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
-          docker save \
-            "${PROJECT_NAME}-api:latest" \
-            "${PROJECT_NAME}-worker:latest" \
-            "${PROJECT_NAME}-beat:latest" \
-            "${PROJECT_NAME}-migrate:latest" \
-            "${PROJECT_NAME}-frontend:latest" \
-            | gzip -1 \
-            | ssh "${ssh_args[@]}" "$VPS_USER@$VPS_HOST" 'gunzip | docker load'
+          docker pull "$BACKEND"
+          docker pull "$FRONTEND"
+          for service in api worker beat migrate; do
+            docker tag "$BACKEND" "${PROJECT_NAME}-$service:latest"
+          done
+          docker tag "$FRONTEND" "${PROJECT_NAME}-frontend:latest"
 
       - name: Copiar código al VPS
         shell: bash
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_PORT: ${{ secrets.VPS_PORT }}
           APP_DIR: ${{ inputs.app_dir }}
         run: |
           set -Eeuo pipefail
-          : "${VPS_PORT:=22}"
-          ssh_args=(-i "$HOME/.ssh/licitaia_deploy" -p "$VPS_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
           tar --exclude=.git --exclude=.env --exclude=node_modules --exclude=.next -czf - . \
-            | ssh "${ssh_args[@]}" "$VPS_USER@$VPS_HOST" "mkdir -p '$APP_DIR' && tar -xzf - -C '$APP_DIR'"
+            | ssh licitaia-vps "mkdir -p '$APP_DIR' && tar -xzf - -C '$APP_DIR'"
 
       - name: Deploy on VPS
         shell: bash
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_PORT: ${{ secrets.VPS_PORT }}
           APP_DIR: ${{ inputs.app_dir }}
           DOMAIN: ${{ inputs.domain }}
           PROJECT_NAME: ${{ inputs.project_name }}
@@ -147,9 +174,7 @@ jobs:
           FRONTEND_PORT: ${{ inputs.frontend_port }}
         run: |
           set -Eeuo pipefail
-          : "${VPS_PORT:=22}"
-          ssh_args=(-i "$HOME/.ssh/licitaia_deploy" -p "$VPS_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
-          ssh "${ssh_args[@]}" "$VPS_USER@$VPS_HOST" bash -s -- "$APP_DIR" "$DOMAIN" "$PROJECT_NAME" "$APP_ENV" "$API_PORT" "$FRONTEND_PORT" <<'REMOTE'
+          ssh licitaia-vps bash -s -- "$APP_DIR" "$DOMAIN" "$PROJECT_NAME" "$APP_ENV" "$API_PORT" "$FRONTEND_PORT" <<'REMOTE'
           set -Eeuo pipefail
           APP_DIR="$1"; DOMAIN="$2"; PROJECT_NAME="$3"; APP_ENV="$4"; API_PORT="$5"; FRONTEND_PORT="$6"
           cd "$APP_DIR"
@@ -161,12 +186,7 @@ jobs:
         if: ${{ inputs.enable_tvec_dev && inputs.environment_name == 'development' }}
         shell: bash
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_PORT: ${{ secrets.VPS_PORT }}
           RELEASE_SHA: ${{ github.sha }}
         run: |
           set -Eeuo pipefail
-          : "${VPS_PORT:=22}"
-          ssh -i "$HOME/.ssh/licitaia_deploy" -p "$VPS_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
-            "$VPS_USER@$VPS_HOST" "cd /home/administrator/licitaia-development && bash -s -- activate '$RELEASE_SHA'" < scripts/tvec-dev-deploy.sh
+          ssh licitaia-vps "cd /home/administrator/licitaia-development && bash -s -- activate '$RELEASE_SHA'" < scripts/tvec-dev-deploy.sh
