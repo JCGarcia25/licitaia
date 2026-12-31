@@ -16,18 +16,39 @@ on:
       VPS_HOST: { required: true }
       VPS_USER: { required: true }
       VPS_PORT: { required: false }
+
+concurrency:
+  group: licitaia-${{ inputs.environment_name }}
+  cancel-in-progress: true
+
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    with:
+      frontend_in_docker: true
+
   deploy:
+    needs: ci
     name: Deploy ${{ inputs.environment_name }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment_name }}
     timeout-minutes: 30
-    concurrency:
-      group: licitaia-${{ inputs.environment_name }}
-      cancel-in-progress: true
     steps:
       - name: Checkout del commit a desplegar
         uses: actions/checkout@v4
+
+      - name: Construir imágenes y verificar TypeScript
+        env:
+          PROJECT_NAME: ${{ inputs.project_name }}
+          DOMAIN: ${{ inputs.domain }}
+        run: |
+          docker build -t "${PROJECT_NAME}-api:latest" ./backend
+          docker tag "${PROJECT_NAME}-api:latest" "${PROJECT_NAME}-worker:latest"
+          docker tag "${PROJECT_NAME}-api:latest" "${PROJECT_NAME}-beat:latest"
+          docker tag "${PROJECT_NAME}-api:latest" "${PROJECT_NAME}-migrate:latest"
+          docker build --build-arg "NEXT_PUBLIC_API_URL=https://${DOMAIN}" \
+            -t "${PROJECT_NAME}-frontend:latest" ./frontend
+          docker run --rm "${PROJECT_NAME}-frontend:latest" ./node_modules/.bin/tsc --noEmit
 
       - name: Configure SSH
         shell: bash
@@ -78,24 +99,17 @@ jobs:
           fi
           REMOTE
 
-      - name: Construir y transferir imágenes
+      - name: Transferir imágenes
         shell: bash
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
           PROJECT_NAME: ${{ inputs.project_name }}
-          DOMAIN: ${{ inputs.domain }}
         run: |
           set -Eeuo pipefail
           : "${VPS_PORT:=22}"
           ssh_args=(-i "$HOME/.ssh/licitaia_deploy" -p "$VPS_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
-          docker build -t "${PROJECT_NAME}-api:latest" ./backend
-          docker tag "${PROJECT_NAME}-api:latest" "${PROJECT_NAME}-worker:latest"
-          docker tag "${PROJECT_NAME}-api:latest" "${PROJECT_NAME}-beat:latest"
-          docker tag "${PROJECT_NAME}-api:latest" "${PROJECT_NAME}-migrate:latest"
-          docker build --build-arg "NEXT_PUBLIC_API_URL=https://${DOMAIN}" \
-            -t "${PROJECT_NAME}-frontend:latest" ./frontend
           docker save \
             "${PROJECT_NAME}-api:latest" \
             "${PROJECT_NAME}-worker:latest" \
