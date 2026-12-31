@@ -2,7 +2,13 @@ name: CI LicitaIA
 
 on:
   push:
+    branches-ignore: [develop, staging, main]
   pull_request:
+  workflow_call:
+    inputs:
+      frontend_in_docker:
+        type: boolean
+        default: false
 
 jobs:
   backend:
@@ -23,6 +29,7 @@ jobs:
         run: pytest -q
 
   frontend:
+    if: ${{ !inputs.frontend_in_docker }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
