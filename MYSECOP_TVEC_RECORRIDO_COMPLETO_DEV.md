@@ -50,10 +50,12 @@ real. Las RFQ sin marcador inequívoco siguen fuera de la lista; no se inventa s
 
 ## Despliegue y validación
 
-Se usa el flujo GitHub Actions de DEV con respaldo restaurado en PostgreSQL temporal,
-migración aditiva y verificación de identidad DB/Redis/origen. La herramienta de
-operación espera al final del recorrido y comprueba por HTTPS autenticado la marca
-de cobertura completa antes de declararlo verificado. No dispara el piloto histórico.
+GitHub Actions conserva el respaldo con restauración de prueba, las migraciones,
+la activación y la verificación de identidad DB/Redis/origen. El despliegue no
+inicia ni espera el recorrido. Con TVEC_EVENTS_ENABLED y TVEC_EVENTS_REFRESH_ENABLED
+activos, Celery Beat programa refresh_tvec_quotations cada 15 minutos en la cola
+tvec. Para confirmar la actualización, revisar el worker y la fecha de la última
+consulta en Cotizaciones TVEC. Esta tarea no carga órdenes históricas.
 
 Pruebas preparadas y ejecutadas antes de publicar: suite backend completa; casos de
 reanudación tras fallo de red, publicación final, filtrado sólo de abiertas, reinicio

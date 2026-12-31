@@ -135,10 +135,6 @@ else
   info "flock no está disponible; se omite la limpieza automática"
 fi
 
-if [[ "$DEPLOY_TVEC" == true ]]; then
-  "${COMPOSE[@]}" exec -T api python -m scripts.tvec_deploy seed
-fi
-
 info "Estado final"
 "${COMPOSE[@]}" ps
 cat <<EOF
