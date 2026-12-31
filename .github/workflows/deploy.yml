@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 jobs:
   deploy:
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/deploy-reusable.yml
     with:
       environment_name: production
