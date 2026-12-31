@@ -10,8 +10,9 @@ El preflight permite esta configuración habilitada sólo con identidad verifica
 ninguna ejecución PENDING/RUNNING y ningún lease vigente; conserva el respaldo
 PostgreSQL completo con restauración comprobada antes de migrar/desplegar.
 
-El marcador [tvec-pilot-100] en el mensaje del push autoriza el paso de piloto
-únicamente para esa publicación DEV. Despliegues ordinarios no inician cargas.
+El despliegue ya no ejecuta el piloto, incluso si el mensaje del commit contiene
+[tvec-pilot-100]. La carga de órdenes es manual e independiente de la actualización
+periódica de cotizaciones.
 backend/scripts/tvec_dev_pilot.py usa un UUID determinista para esta autorización:
 un reintento reutiliza la ejecución y su presupuesto persistente de una página.
 Se usa el worker Celery real, broker Redis real, PostgreSQL real y el cliente
